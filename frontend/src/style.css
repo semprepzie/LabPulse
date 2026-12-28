@@ -865,3 +865,60 @@ pre {
     break-inside: avoid;
   }
 }
+.device-live {
+  margin: 14px 0;
+  padding: 14px;
+  background: #f6f9fd;
+  border-radius: 10px;
+}
+.flow-stats,
+.flow-stats span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  font-weight: 600;
+}
+.flow-stats {
+  gap: 14px;
+}
+.flow-stats svg {
+  color: #2463dc;
+}
+.app-list {
+  margin-top: 10px;
+}
+.app-list span {
+  font-size: 12px;
+  padding: 4px 9px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.inventory .row {
+  justify-content: space-between;
+  margin: 14px 0;
+}
+.inventory h3 {
+  margin: 0;
+}
+.inventory-line {
+  display: grid;
+  grid-template-columns: minmax(76px, 1fr) minmax(85px, 1.7fr) minmax(80px, 1fr);
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+}
+.inventory-line small {
+  font-size: 11px;
+}
+.inventory-line button {
+  padding: 6px;
+  font-size: 12px;
+}
+.inventory-line + .row {
+  margin-top: 16px;
+}

@@ -73,7 +73,7 @@ def test(folder, children):
             base,
             "--code",
             code,
-            "--no-browser",
+            *(["--no-browser"] if i == 0 else ["--allow-install"] if i == 1 else []),
         )
         wait(lambda i=i: len(state()["seats"]) == i + 1)
         act("approve", ids=[state()["seats"][i]["id"]])
@@ -146,7 +146,40 @@ def test(folder, children):
         click(p, "Real")
         side("Faculty Dashboard")
         p.wait_for_selector(".pc")
-        print(p.locator("article").inner_text()[:400])
+        side("Computer Monitoring")
+        p.get_by_text("Manage software").first.click()
+        drawer = p.locator(".drawer")
+        expect(drawer.get_by_text("Sharing off")).to_be_visible()
+        drawer.get_by_text("Show all", exact=False).click()
+        expect(drawer.get_by_text("Git", exact=True)).to_be_visible()
+        click(drawer, "Rescan")
+        wait(
+            lambda: any(
+                j["kind"] == "scan" and j["state"] == "Passed" for j in state()["jobs"]
+            )
+        )
+        drawer.locator("button").first.click()
+        side("Software Distribution")
+        click(p, "PC-03")
+        expect(p.get_by_text("Install / update")).to_be_disabled()
+        click(p, "Clear")
+        click(p, "PC-02")
+        expect(p.get_by_text("Install / update")).to_be_enabled()
+        if os.getenv("CHECK_DOWNLOADS"):
+            p.get_by_label("Managed software").select_option("node")
+            click(p, "Install / update")
+            wait(lambda: state()["seats"][1]["caps"].get("node"))
+            wait(lambda: state()["passed"] == 3)
+            click(p, "Reapply")
+            wait(
+                lambda: any(
+                    j["kind"] == "reinstall" and j["state"] == "Passed"
+                    for j in state()["jobs"]
+                )
+            )
+            wait(lambda: state()["passed"] == 3)
+            print("Node bundle installed, reapplied and revalidated", flush=True)
+        print("Desktop agent monitoring and controls passed", flush=True)
         s = b.new_page()
         watch(s)
         s.set_default_timeout(5000)

@@ -28,3 +28,11 @@ A clean npm ci followed by build, TypeScript unused-symbol checks, Ruff and git 
 ## Hosted deployment checks
 
 The production frontend build, Ruff, 27 pytest cases and local YAML parsing passed. Running python scripts/hosted_smoke.py with OpenSSL and the faculty and agent dependencies exercised the local HTTPS service, Secure cookie, public student ZIP, isolated registration, faculty approval, Basic Python reference, persistent token and heartbeat after restart. The first run timed out in teardown. The rerun exited successfully with a Uvicorn graceful-shutdown deadline message reporting zero tasks cancelled during the deliberate restart. No live Render service, external network or Windows laptop was tested.
+
+## Desktop agent and managed software
+
+- The expanded pytest suite passed 37 cases with the same Starlette warning. It includes default startup without a browser or listener, application filtering, local and server permission checks, catalog rejection and Windows command paths. Ruff and the production frontend build passed.
+- With CHECK_DOWNLOADS=1, scripts/expo_smoke.py passed against three local processes and a fresh database. Two used desktop mode and one served the optional exercise. Chromium exercised the monitor, inventory, rescan, permission controls, Node.js install, reapply and subsequent practical checks. The original exercise, hybrid and simulation flows passed.
+- On Linux, installed the three managed bundles in an isolated test folder. Ran JavaScript with npm detection, Java with the Eclipse compiler, C and C++ with Zig. Each executed and verified 50. The first compiler run exposed a read-only default cache. The corrected agent uses a workspace cache. Cold C++ compilation can take about a minute.
+- The native Linux panel connected to a local test server, showed both permissions off and disconnected on exit. The Windows x64 wheel contents were inspected. This caught an incorrect npm location and a missing launcher. Windows execution, the terminal button, physical laptops and live Render deployment remain untested.
+- The local HTTPS test used the downloaded ZIP, checked the inventory and default privacy setting, and verified pairing, approval, reference execution and reconnection after a restart.

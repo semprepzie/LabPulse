@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 Mode = Literal["real", "sim"]
-Practical = Literal["python", "pandas", "sqlite", "c", "java"]
+Practical = Literal["python", "pandas", "sqlite", "c", "java", "cpp", "javascript"]
 Short = Annotated[str, StringConstraints(max_length=100)]
 
 
@@ -28,11 +28,26 @@ class Metrics(Strict):
     uptime: int = Field(ge=0)
     disk: float = Field(ge=0, le=100)
 
+    cores: int = Field(default=0, ge=0)
+    memory: float = Field(default=0, ge=0)
+    rx: float = Field(default=0, ge=0)
+    tx: float = Field(default=0, ge=0)
+
+
+class AppUsage(Strict):
+    name: Short
+    instances: int = Field(ge=1)
+    mb: int = Field(ge=0)
+
 
 class Beat(Strict):
+    apps: list[AppUsage] | None = Field(default=None, max_length=30)
+    allows_install: bool | None = None
+    scanned: float = Field(default=0, ge=0)
+    busy: Short = ""
     seq: int = Field(gt=0, lt=2**62)
     metrics: Metrics
-    caps: dict[Short, Short] = Field(max_length=12)
+    caps: dict[Short, Short] = Field(max_length=64)
 
 
 class Stage(Strict):
@@ -74,6 +89,8 @@ class Action(Strict):
         "select",
         "check",
         "install",
+        "reinstall",
+        "scan",
         "deliver",
         "help",
         "review",

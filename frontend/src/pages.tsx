@@ -1,11 +1,6 @@
+import { Distribution, fixFor, promptInstall } from "./device";
 import { useState, useEffect } from "react";
-import {
-  ArrowRight,
-  Check,
-  Play,
-  Download,
-  Printer,
-} from "lucide-react";
+import { ArrowRight, Check, Play, Download, Printer } from "lucide-react";
 import {
   BarChart,
   Bar,
@@ -326,7 +321,7 @@ export function Pages(ctx: Context & { page: string }) {
       {!l.jobs.length && <p>No jobs yet.</p>}
       {l.jobs.slice(0, 40).map((j) => (
         <div className="item" key={j.id}>
-          {time(j.time)} · {j.pc} · {j.kind} · {j.practical}{" "}
+          {time(j.time)} · {j.pc} · {j.kind} {j.package} · {j.practical}{" "}
           <Badge value={j.state} />
           <small>{j.result}</small>
           {j.state === "Failed" && (
@@ -427,6 +422,10 @@ export function Pages(ctx: Context & { page: string }) {
         }
       >
         Repair & revalidate
+      </button>
+    ) : fixFor(l, k) && !(k in l.packages) ? (
+      <button onClick={() => promptInstall(ctx, list, fixFor(l, k)!)}>
+        Preview tool repair
       </button>
     ) : k in l.packages ? (
       <button
@@ -683,10 +682,27 @@ export function Pages(ctx: Context & { page: string }) {
     return (
       <section>
         <h2>Register a student laptop</h2>
-        <p>On the laptop, download and extract the student kit. Install Python 3.12, run setup_student.bat once, then start_student.bat.</p>
-        <p>Student kit · <a className="text" href="/student.zip" download>{window.location.origin}/student.zip</a></p>
-        <p>Faculty URL · <strong>{window.location.origin}</strong></p>
-        {["127.0.0.1","localhost"].includes(location.hostname)&&<p>For another laptop, replace the loopback address with your faculty laptop’s LAN IP and start with --lan.</p>}
+        <p>
+          On the laptop, download and extract the student kit. Install Python
+          3.12, run setup_student.bat once, then start_student.bat. Minimize the
+          status panel to work normally. Students may enable lab app sharing and
+          approved installs on their own laptop.
+        </p>
+        <p>
+          Student kit ·{" "}
+          <a className="text" href="/student.zip" download>
+            {window.location.origin}/student.zip
+          </a>
+        </p>
+        <p>
+          Faculty URL · <strong>{window.location.origin}</strong>
+        </p>
+        {["127.0.0.1", "localhost"].includes(location.hostname) && (
+          <p>
+            For another laptop, replace the loopback address with your faculty
+            laptop’s LAN IP and start with --lan.
+          </p>
+        )}
         <h3>One-use pairing code</h3>
         <p>Expires after 5 minutes. Approve the device after registration.</p>
         <button
@@ -729,6 +745,13 @@ export function Pages(ctx: Context & { page: string }) {
   if (page === "Approved Packages")
     return (
       <section>
+        {!sim &&
+          Object.entries(l.tools).map(([k, x]) => (
+            <p key={k}>
+              {l.toolLabels[k]} · {String(x)} ·{" "}
+              {seats.filter((s) => s.caps[k] === x).length} managed
+            </p>
+          ))}
         {Object.entries(l.packages).map(([k, x]) => (
           <p key={k}>
             {k} · {x} · {seats.filter((s) => s.caps[k] === x).length} matching
@@ -785,6 +808,15 @@ export function Pages(ctx: Context & { page: string }) {
           <p>No registered practical depends on {pkg}.</p>
         )}
       </section>
+    );
+  if (page === "Software Distribution" && !sim)
+    return (
+      <>
+        {targets}
+        <Distribution ctx={ctx} chosen={chosen} />
+        {notice && <p>{notice}</p>}
+        {jobs}
+      </>
     );
   if (["Software Distribution", "Environment Replication"].includes(page)) {
     const rep = page === "Environment Replication";
@@ -935,8 +967,8 @@ export function Pages(ctx: Context & { page: string }) {
         <section>
           <h2>One alias and practical per line</h2>
           <p>
-            Use python, pandas, sqlite, c or java. Selected computers below are
-            reserved and excluded.
+            Use python, pandas, sqlite, c, cpp, javascript or java. Selected
+            computers below are reserved and excluded.
           </p>
           <textarea
             placeholder={"Student A,python\nStudent B,java"}

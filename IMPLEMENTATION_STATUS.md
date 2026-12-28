@@ -6,10 +6,12 @@ The supplied brief replaces the original README-only baseline. This is an expo p
 | --- | --- | --- | --- |
 | Faculty dashboard, map and All Tools | Working | Working | Chromium navigation and hybrid totals exercised. Detailed fields live in the drawer. |
 | Enrollment, permissions, revocation, heartbeat | Working | Seeded identities | Three processes plus API tests. No physical LAN trial. |
-| Reference validation | Five local templates | Synthetic stage evidence | All five local checks exercised. One marks-total exercise family. |
+| Reference validation | Seven local templates | Synthetic stage evidence | Python, data analysis, SQLite, JavaScript, Java, C and C++ exercised. One marks-total exercise family. |
 | Approved packages and comparison | Partial | Partial | Installed pandas including NumPy and revalidated. Reference comparison is one pinned package at a time. Other installation combinations untested. |
 | Offline wheels | Partial | Not applicable | Tested trusted local folder and tamper detection. Manual transfer, no LAN repository service or signed manifest. |
-| Student workspace | Restricted Python | Seeded results | Editor, actual syntax, wrong output and correct run exercised. No unrestricted execution or full IDE. |
+| Desktop agent | Working on Linux | Not applicable | Panel, disconnect, app privacy, machine totals, inventory and rescan exercised. Windows launcher and terminal still need a physical trial. |
+| Managed developer tools | Working on Linux | Not applicable | Node.js/npm, Java/ECJ and Zig C/C++ installed and verified. Node reapply exercised through the dashboard. Other system tools are inventory only. |
+| Optional student workspace | Restricted Python | Seeded results | Editor, actual syntax, wrong output and correct run exercised. No unrestricted execution or full IDE. |
 | Error detection and diagnosis | Partial | Partial | Exercise errors with reference evidence. Knowledge base covers additional classes that the restricted interpreter cannot produce. |
 | Common incidents | Working group counts | Working group counts | Active practical and stage grouping. No fingerprint clustering, time windows or durable incident lifecycle. |
 | Assistance and concept insights | Partial | Partial | Real help and reply exercised. Explicit requests and repeated attempts, fixed assistant status. No multi-user routing or long-running escalation. |
@@ -35,3 +37,7 @@ Rehearse on the actual four laptops with matching Python environments. Test the 
 ## Render deployment
 
 The faculty service now includes a Render Blueprint, health checks, a persistent SQLite disk, environment-based hosted login and a downloadable student kit. Student laptops pair through outbound HTTPS. They still run a visible local agent. The hosted service is designed for a supervised demonstration with aliases. A live Render rollout and physical Windows clients remain unverified.
+
+## Desktop upgrade
+
+After deploying the new faculty service, replace the old student kit on each laptop. Keep the existing user profile and pairing folder. The Windows launcher opens a small status panel and the normal desktop remains available. Faculty can use Computer Monitoring and Software Distribution to review and repair lab environments on consenting laptops. The agent performs approved actions inside the LabPulse directory. It has no remote desktop, arbitrary command execution, personal activity logging or machine-wide installer. See README.md for version checks, app sharing, the lab terminal and the optional editor.

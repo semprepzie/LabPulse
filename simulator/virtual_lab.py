@@ -135,7 +135,7 @@ def inject(d, f, p):
         faults.add("marks.csv")
         d["delivery"] = "Missing"
     elif f == "Missing compiler":
-        faults.update(["C compiler", "javac"])
+        faults.update(["C compiler","C++ compiler", "javac"])
     elif f in ("SyntaxError", "ZeroDivisionError", "Incorrect output"):
         d["run"] = {
             "error": f,

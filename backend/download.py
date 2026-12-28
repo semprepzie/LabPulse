@@ -12,6 +12,9 @@ def student_bundle():
         "start_student.bat",
         "agent/__init__.py",
         "agent/main.py",
+        "agent/monitor.py",
+        "agent/toolchains.py",
+        "agent/panel.py",
         "agent/files.py",
         "agent/practical.py",
         "agent/wheels.py",
@@ -29,10 +32,14 @@ def student_bundle():
             archive.write(name)
         archive.writestr(
             "START-HERE.txt",
-            """Install Python 3.12 with PATH enabled.
+            """Install Python 3.12 with PATH enabled and Tcl/Tk included.
 Extract this entire folder. Run setup_student.bat once, then start_student.bat.
-Enter the trusted faculty HTTPS address and your own one-use code.
-Wait for faculty approval. Keep the console open. Ctrl+C stops the agent.
+Upgrading? Stop the old client, extract to a new folder, and keep your .labpulse folder.
+For a new registration enter the trusted faculty HTTPS address and your own one-use code.
+Wait for approval, then minimize the panel. Close it to stop.
+Enable approved installs or lab app reporting only if you agree.
+Use Open lab terminal for managed tools. Reopen it after installs.
+For the optional exercise, first exit the panel, then run .venv\\Scripts\\python.exe -m agent.main --editor.
 Linux/macOS: python3 -m venv .venv
 .venv/bin/python -m pip install -r agent/requirements.txt
 .venv/bin/python -m agent.main

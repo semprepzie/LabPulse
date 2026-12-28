@@ -5,7 +5,7 @@ import time
 from fastapi import HTTPException
 
 from agent.files import valid
-from catalog import DATA, PACKAGES, TITLES, digest
+from catalog import DATA, PACKAGES, TITLES, TOOLS, digest
 from simulator.virtual_lab import (
     FAULTS,
     base,
@@ -91,12 +91,23 @@ def perform(db, lab, a):
     p = lab["practical"]
     sim = a.mode == "sim"
     targets = [find(lab, i) for i in dict.fromkeys(a.ids)]
-    if op in ("remove", "install", "deliver", "restore", "reset", "repair", "rollback"):
+    if op in (
+        "remove",
+        "install",
+        "reinstall",
+        "deliver",
+        "restore",
+        "reset",
+        "repair",
+        "rollback",
+    ):
         require(a.confirmed, "Confirmation required")
     if op in (
         "approve",
         "remove",
         "install",
+        "reinstall",
+        "scan",
         "deliver",
         "restore",
         "repair",
@@ -246,8 +257,10 @@ def perform(db, lab, a):
         if op == "check" and not targets:
             targets = [s for s in lab["seats"] if not s.get("disabled")]
         payload = {}
-        if op == "install":
-            require(v in PACKAGES, "Unapproved package")
+        if op in ("scan", "reinstall"):
+            require(not sim, "Real devices only")
+        if op in ("install", "reinstall"):
+            require(v in PACKAGES or (not sim and v in TOOLS), "Unapproved package")
             payload = {"package": v}
         if op == "deliver":
             require(valid(v), "Only simple CSV, JSON, TXT and PDF filenames")
@@ -310,7 +323,17 @@ def perform(db, lab, a):
                 validate(d, p)
             else:
                 require(not d.get("disabled"), "Approval required")
-                require(op in ("install", "deliver", "check"))
+                require(op in ("install", "reinstall", "scan", "deliver", "check"))
+                if op in ("install", "reinstall"):
+                    require(
+                        d.get("allows_install") is not False,
+                        "Installation disabled on " + d["id"],
+                    )
+                if op in ("reinstall", "scan") or v in TOOLS and op == "install":
+                    require(
+                        d.get("allows_install") is not None,
+                        "Update the student kit first",
+                    )
                 if op == "check":
                     d["previous"] = d["checks"].pop(p, None) or d.get("previous")
                 queue(db, d, op, p, payload)

@@ -22,6 +22,7 @@ import {
 import { LineChart, ResponsiveContainer, Line, Tooltip } from "recharts";
 import { api, Brand, Lab, Row, Seat, time, Badge } from "./shared";
 import { sections, tools, dash, slug } from "./nav";
+import { DeviceLive, Inventory } from "./device";
 import { Pages } from "./pages";
 
 export type Context = {
@@ -64,7 +65,9 @@ function Login({ done }: { done: () => void }) {
           Open control centre <ArrowRight />
         </button>
         <span className="red">{err}</span>
-        <a className="text" href="/student.zip" download>Download student kit ↓</a>
+        <a className="text" href="/student.zip" download>
+          Download student kit ↓
+        </a>
       </form>
     </div>
   );
@@ -160,8 +163,9 @@ function App() {
       await api("/api/action", { action, mode: source, ...data });
       await load();
       say(
-        action === "check" && source === "real"
-          ? "Checks queued • results update automatically"
+        ["check", "scan", "install", "reinstall"].includes(action) &&
+          source === "real"
+          ? "Task queued • results update automatically"
           : "Saved • " + action,
       );
       return true;
@@ -413,6 +417,7 @@ function App() {
                             </small>
                           </div>
                           <span>{s.alias || "Unassigned"}</span>
+                          {s.busy && <small>{s.busy}</small>}
                           <div>
                             <Badge value={s.status} />
                             {s.run.error && <em title={s.run.error}>Error</em>}
@@ -443,11 +448,27 @@ function App() {
                     )}
                   </section>
                   {page === "Computer Monitoring" &&
-                    seats.map((s) => (
+                    shown.map((s) => (
                       <section key={s.id}>
                         <h2>{s.id} · CPU and RAM (%)</h2>
                         <p>{s.warnings.join(" · ")}</p>
                         <Trend seat={s} />
+                        {s.id.startsWith("PC-") && (
+                          <>
+                            <DeviceLive seat={s} />
+                            <div className="row">
+                              <button onClick={() => open(s.id)}>
+                                Manage software
+                              </button>
+                              <button
+                                disabled={!s.online}
+                                onClick={() => act("check", { ids: [s.id] })}
+                              >
+                                Run practical check
+                              </button>
+                            </div>
+                          </>
+                        )}
                       </section>
                     ))}
                 </div>
@@ -671,12 +692,21 @@ function Drawer({ s, ctx: { lab, open, act } }: { s: Seat; ctx: Context }) {
           s
         </p>
         <p className="red">{s.warnings.join(" · ")}</p>
-        <h3>Environment</h3>
-        {Object.entries(s.caps).map(([k, v]) => (
-          <p key={k}>
-            {k} · {v}
-          </p>
-        ))}
+        {lab.mode === "real" ? (
+          <>
+            <DeviceLive seat={s} />
+            <Inventory s={s} lab={lab} act={act} />
+          </>
+        ) : (
+          <>
+            <h3>Environment</h3>
+            {Object.entries(s.caps).map(([k, v]) => (
+              <p key={k}>
+                {k} · {v}
+              </p>
+            ))}
+          </>
+        )}
         <p>
           Files · {s.delivery || "No deliveries"}
           <br />

@@ -14,6 +14,8 @@ from pathlib import Path
 
 from catalog import DATA, NEEDS, PACKAGES, digest
 
+from .toolchains import commands, version
+
 
 def python_path(root):
     return root / "env" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
@@ -31,6 +33,9 @@ def command(args, cwd, timeout=12):
     r = subprocess.run(
         args,
         cwd=cwd,
+        env={**os.environ, "ZIG_GLOBAL_CACHE_DIR": str(cwd.parent / "zig-cache")}
+        if "zig" in str(args[0])
+        else None,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -72,7 +77,7 @@ def verify_package(root, name):
     return version
 
 
-def install(root, name):
+def install(root, name, reinstall=False):
     if name not in PACKAGES:
         raise ValueError("Unapproved package")
     if shutil.disk_usage(root).free < 500_000_000:
@@ -88,7 +93,7 @@ def install(root, name):
         else ["--index-url", "https://pypi.org/simple"]
     )
     names = [name] + (["numpy"] if name == "pandas" else [])
-    output = command(
+    command(
         [
             python_path(root),
             "-I",
@@ -97,6 +102,7 @@ def install(root, name):
             "--isolated",
             "install",
             "--only-binary=:all:",
+            *(["--force-reinstall"] if reinstall else ["--upgrade"]),
             "--disable-pip-version-check",
             *source,
             *[n + "==" + PACKAGES[n] for n in names],
@@ -104,7 +110,9 @@ def install(root, name):
         root,
         180,
     )
-    return verify_package(root, name) + " imported. " + output[-700:]
+    return "Verified imports: " + ", ".join(
+        k + " " + verify_package(root, k) for k in names
+    )
 
 
 def reference(root, p):
@@ -140,11 +148,7 @@ def reference(root, p):
             (path / "marks.csv").write_bytes(data)
             return "Verified marks.csv"
 
-        javac = (
-            ["javac"]
-            if shutil.which("javac")
-            else ["java", "-m", "jdk.compiler/com.sun.tools.javac.Main"]
-        )
+        tools = commands(root)
         for n in NEEDS[p]:
             if n == "Python":
                 check(n, lambda: command([py, "-I", "--version"], path))
@@ -163,8 +167,8 @@ def reference(root, p):
                 )
             elif n == "marks.csv":
                 check(n, dataset)
-            elif n == "javac":
-                check(n, lambda: command([*javac, "-version"], path))
+            elif n in tools:
+                check(n, lambda n=n: version(n, tools[n]))
             elif n in PACKAGES:
                 check(n, lambda n=n: verify_package(root, n))
             else:
@@ -181,19 +185,32 @@ def reference(root, p):
         )
 
         def execute():
-            if p == "c":
-                (path / "main.c").write_text(
-                    '#include <stdio.h>\nint main(void){printf("%d",12+18+20);return 0;}'
+            if p in ("c", "cpp"):
+                source = "main.c" if p == "c" else "main.cpp"
+                (path / source).write_text(
+                    "#include <cstdio>\nint main(){constexpr int marks[]={12,18,20};int total=0;"
+                    'for(auto n:marks)total+=n;std::printf("%d",total);}'
+                    if p == "cpp"
+                    else '#include <stdio.h>\nint main(void){printf("%d",12+18+20);return 0;}'
                 )
                 binary = path / ("main.exe" if os.name == "nt" else "main")
-                command(["gcc", "main.c", "-o", binary], path)
+                command([*tools[NEEDS[p][0]], source, "-o", binary], path, 120)
                 result = command([binary], path)
+            elif p == "javascript":
+                result = command(
+                    [
+                        *tools["Node.js"],
+                        "-e",
+                        "console.log([12,18,20].reduce((a,b)=>a+b,0))",
+                    ],
+                    path,
+                )
             elif p == "java":
                 (path / "Main.java").write_text(
                     "class Main {public static void main(String[] args){System.out.print(12+18+20);}}"
                 )
-                command([*javac, "Main.java"], path)
-                result = command(["java", "-cp", path, "Main"], path)
+                command([*tools["javac"], "Main.java"], path, 30)
+                result = command([*tools["java"], "-cp", path, "Main"], path)
             else:
                 sample = {
                     "python": "import csv;assert 12+18+20==50;print(sum(int(r['marks']) for r in csv.DictReader(open('marks.csv'))))",

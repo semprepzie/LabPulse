@@ -29,3 +29,14 @@ STARTER = "marks = [12, 18, 20]\nprint(sum(marks))"
 
 def digest(raw):
     return hashlib.sha256(raw).hexdigest()
+
+
+# The faculty selects a key. Only the installed agent decides how to provision it.
+TOOLS = {"node": "22.20.0", "zig": "0.13.0", "jdk": "21.0.13.1"}
+TOOL_LABELS = {
+    "node": "Node.js + npm",
+    "zig": "Zig C / C++",
+    "jdk": "Java runtime + Eclipse compiler",
+}
+TITLES.update({"javascript": "JavaScript · Node.js", "cpp": "C++ Programming"})
+NEEDS.update({"javascript": ["Node.js", "npm"], "cpp": ["C++ compiler"]})

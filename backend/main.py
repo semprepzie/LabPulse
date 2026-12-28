@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, select
 from sqlalchemy.orm.attributes import flag_modified
 
-from catalog import NEEDS, PACKAGES, TITLES, digest
+from catalog import NEEDS, PACKAGES, TITLES, TOOL_LABELS, TOOLS, digest
 from simulator.virtual_lab import FAULTS, SCENARIOS, log, seat, tick
 
 from .actions import find, perform, queue, require, summary
@@ -210,7 +210,15 @@ def heartbeat(data: Beat, authorization: Auth):
         if d["caps"] != data.caps:
             d["previous"] = d["checks"].get(lab["practical"]) or d.get("previous")
             d["checks"].clear()
-        d.update(seen=now, caps=data.caps, metrics=data.metrics.model_dump())
+        d.update(
+            seen=now,
+            caps=data.caps,
+            metrics=data.metrics.model_dump(),
+            apps=None if data.apps is None else [app.model_dump() for app in data.apps],
+            allows_install=data.allows_install,
+            scanned=data.scanned,
+            busy=data.busy,
+        )
         d["history"] = (d["history"] + [d["metrics"]])[-20:]
         task = None
         for j in jobs(db):
@@ -315,7 +323,7 @@ def result(data: Result, authorization: Auth):
             for src in lab["seats"]:
                 if src["id"] == job.payload["source"]:
                     src["alias"] = ""
-        if job.kind in ("install", "deliver"):
+        if job.kind in ("install", "reinstall", "deliver"):
             d["previous"] = d["checks"].get(p) or d.get("previous")
             d["checks"].clear()
             queue(db, d, "check", p, {})
@@ -431,6 +439,8 @@ def state(mode: Mode = "real"):
         for d in data["seats"]:
             if d.get("preview", {}).get("until", 0) < now or not d["online"]:
                 d.pop("preview", None)
+            if not d["online"]:
+                d["apps"] = None
             if "checkpoint" in d:
                 d["checkpoint"] = {
                     k: v for k, v in d["checkpoint"].items() if k != "code"
@@ -449,6 +459,7 @@ def state(mode: Mode = "real"):
                         "id": j.id,
                         "pc": j.pc,
                         "kind": j.kind,
+                        "package": j.payload.get("package", ""),
                         "state": j.state,
                         "result": j.result,
                         "time": j.created,
@@ -461,6 +472,8 @@ def state(mode: Mode = "real"):
             titles=TITLES,
             needs=NEEDS,
             packages=PACKAGES,
+            tools=TOOLS,
+            toolLabels=TOOL_LABELS,
             scenarios=SCENARIOS,
             faultOptions=FAULTS,
             archives=[

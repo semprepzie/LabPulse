@@ -129,7 +129,6 @@ def test(root):
                 root / "workspace",
                 "--port",
                 port(),
-                "--no-browser",
             ],
             cwd=student,
         )
@@ -139,6 +138,9 @@ def test(root):
                 "/api/action", json={"mode": "real", "action": action, "ids": ["PC-01"]}
             ).raise_for_status()
         wait_for(lambda: state()["passed"] == 1)
+        wait_for(lambda: state()["seats"][0].get("scanned"))
+        assert "Git" in state()["seats"][0]["caps"]
+        assert state()["seats"][0]["apps"] is None
         server.terminate()
         server.wait()
         last = time.time()
