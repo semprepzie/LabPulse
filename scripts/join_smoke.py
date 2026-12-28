@@ -1,5 +1,6 @@
 """Download through Chromium, run in a clean user profile, pair and validate."""
 
+import json
 import os
 import secrets
 import shutil
@@ -48,6 +49,14 @@ def test(root):
             assert bundle.read("server.txt").decode() == url
             assert bundle.testzip() is None
         client.post("/api/login", json={"password": password}).raise_for_status()
+        # Simulate a saved laptop registration after the free server lost SQLite.
+        reset = os.getenv("TEST_FREE_RESET") == "1"
+        if reset:
+            home = root / ".labpulse"
+            home.mkdir()
+            (home / "config.json").write_text(
+                json.dumps({"server": url, "token": "expired"})
+            )
         agent = subprocess.Popen(
             ["python3", file],
             stdin=subprocess.PIPE,
@@ -55,7 +64,7 @@ def test(root):
             env={**os.environ, "HOME": str(root)},
             start_new_session=True,
         )
-        agent.stdin.write("y\n")
+        agent.stdin.write("PAIR\n" if reset else "y\n")
         agent.stdin.flush()
         for _ in range(180):
             assert agent.poll() is None

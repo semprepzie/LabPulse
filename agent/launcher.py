@@ -26,7 +26,12 @@ def main():
         print(
             "While connected, the client shares computer health and lab tool versions."
         )
-        if input("Continue with this faculty server? [y/N] ").strip().lower() != "y":
+        if (home / "config.json").exists():
+            print(
+                "If faculty confirmed the server lost registrations, type PAIR for a new code."
+            )
+        choice = input("Continue with this faculty server? [y/N] ").strip().lower()
+        if choice not in ("y", "pair"):
             return
         app.mkdir(parents=True, exist_ok=True)
         bundle.extractall(app)
@@ -50,6 +55,8 @@ def main():
         )
         marker.write_text(key)
     args = [python, "-m", "agent.main", "--server", server]
+    if choice == "pair":
+        args.append("--pair")
     if os.name == "nt":
         args.append("--panel")
     config = home / "config.json"

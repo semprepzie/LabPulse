@@ -2,21 +2,17 @@ services:
   - type: web
     name: labpulse-faculty
     runtime: python
-    plan: starter
+    plan: free
     buildCommand: pip install -r backend/requirements.txt && cd frontend && npm ci --include=dev && npm run build
     startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT --workers 1 --no-access-log
     healthCheckPath: /healthz
-    disk:
-      name: labpulse-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.10"
       - key: NODE_VERSION
         value: "22"
       - key: LAB_HOME
-        value: /var/data/labpulse
+        value: /tmp/labpulse
       - key: LAB_HOSTED
         value: "1"
       - key: LAB_PASSWORD

@@ -36,7 +36,7 @@ Rehearse on the actual four laptops with matching Python environments. Test the 
 
 ## Render deployment
 
-The faculty service now includes a Render Blueprint, health checks, a persistent SQLite disk, environment-based hosted login and a downloadable student kit. Student laptops pair through outbound HTTPS. They still run a visible local agent. The hosted service is designed for a supervised demonstration with aliases. A live Render rollout and physical Windows clients remain unverified.
+The faculty service now includes a Free Render Blueprint, health checks, temporary SQLite storage, environment-based hosted login and a downloadable student kit. Student laptops pair through outbound HTTPS. They still run a visible local agent. The hosted service is designed for a supervised demonstration with aliases. A live Render rollout and physical Windows clients remain unverified.
 
 ## Desktop upgrade
 

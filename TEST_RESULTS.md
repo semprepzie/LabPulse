@@ -40,3 +40,7 @@ The production frontend build, Ruff, 27 pytest cases and local YAML parsing pass
 ## Direct student download
 
 Production build, Ruff and 37 pytest cases passed. On Linux, python3 scripts/join_smoke.py used Chromium at 375×720 to navigate from sign-in to /join and download the application. It ran the downloaded file in a fresh home directory, installed requirements, paired with a temporary faculty server, obtained approval and passed Basic Python. The HTTPS smoke test also checked the public join page, download headers, launcher contents and embedded HTTPS origin. An initial test requested the page before Uvicorn started. Waiting for readiness fixed the test. Restart and reconnect passed with the existing zero-task shutdown warning. Live Render, Windows double-click launch and a second physical machine were not exercised.
+
+## Free Render configuration
+
+Parsed render.yaml locally and checked one Free service without a disk. All 37 pytest cases passed. The TEST_FREE_RESET=1 scenario in scripts/join_smoke.py exercised a stale laptop registration against an empty server, launcher download, PAIR, faculty approval and Basic Python validation on Linux. Live provisioning and billing remain unverified.
