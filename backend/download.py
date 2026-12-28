@@ -46,3 +46,20 @@ Linux/macOS: python3 -m venv .venv
 """,
         )
     return output.getvalue()
+
+
+def student_launcher(server):
+    """Build a reproducible zipapp without credentials or a pairing code."""
+    from zipfile import ZipInfo
+
+    output = BytesIO()
+    with ZipFile(BytesIO(student_bundle())) as kit, ZipFile(output, "w") as app:
+
+        def add(name, content):
+            app.writestr(ZipInfo(name), content, compress_type=ZIP_DEFLATED)
+
+        add("__main__.py", Path("agent/launcher.py").read_bytes())
+        add("server.txt", server)
+        for name in sorted(kit.namelist()):
+            add(name, kit.read(name))
+    return output.getvalue()

@@ -36,3 +36,5 @@ SQLAlchemy creates SQLite tables automatically. Each source has one JSON aggrega
 ## Hosted variant
 
 The Render Blueprint builds the browser apps and starts one Uvicorn worker behind Render TLS termination. LAB_HOSTED requires a deployment password, sets Secure cookies and disables OpenAPI docs. The server checks the database and production entry page at /healthz. Persistent storage retains pairings and reports through service restarts. Pending codes and authenticated browser sessions expire on restart. /student.zip is a public allowlist of agent code and compiled student assets. No device token or faculty secret is bundled. Student machines need no inbound network access.
+
+The public /join page links to /LabPulse-Student.pyz. The Python zipapp contains the public student files, a local setup entry point and the serving origin as data. On confirmation it extracts into a versioned per-user folder and installs client requirements into a dedicated virtual environment. Enrollment codes are entered locally and never embedded in the download. A saved registration for a different origin blocks startup.

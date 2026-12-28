@@ -105,6 +105,15 @@ def test(root):
     server = start()
     agent = None
     try:
+        wait_for(lambda: client.get("/join").is_success)
+        response = client.get("/LabPulse-Student.pyz").raise_for_status()
+        assert response.headers["cache-control"] == "no-store"
+        with zipfile.ZipFile(io.BytesIO(response.content)) as launcher:
+            assert launcher.read("server.txt").decode() == url
+            assert "__main__.py" in launcher.namelist()
+            assert not any(
+                ".runtime" in f or f.startswith("backend/") for f in launcher.namelist()
+            )
         login()
         student = root / "student"
         with zipfile.ZipFile(io.BytesIO(client.get("/student.zip").content)) as kit:

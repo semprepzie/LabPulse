@@ -922,3 +922,27 @@ pre {
 .inventory-line + .row {
   margin-top: 16px;
 }
+
+.login { overflow: auto; padding: 16px 0; align-items: flex-start; }
+.login form, .join-card { margin: auto; }
+.join-card {
+  width: min(520px, 95%);
+  padding: 28px;
+  border-radius: 18px;
+  overflow-wrap: anywhere;
+}
+.join-card ol { list-style: decimal; padding-left: 20px; }
+.join-card li, .join-card details { margin: 12px 0; line-height: 1.55; }
+.join-card summary { cursor: pointer; font-weight: 600; }
+.join-card a:not(.student-download) { color: #1856b3; text-decoration: underline; }
+.student-download {
+  display: block;
+  padding: 14px;
+  margin: 16px 0 10px;
+  border-radius: 10px;
+  text-align: center;
+  color: white;
+  background: #08775f;
+  font-weight: 700;
+}
+.student-download:hover { background: #075e4c; }

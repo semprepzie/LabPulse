@@ -41,3 +41,7 @@ The faculty service now includes a Render Blueprint, health checks, a persistent
 ## Desktop upgrade
 
 After deploying the new faculty service, replace the old student kit on each laptop. Keep the existing user profile and pairing folder. The Windows launcher opens a small status panel and the normal desktop remains available. Faculty can use Computer Monitoring and Software Distribution to review and repair lab environments on consenting laptops. The agent performs approved actions inside the LabPulse directory. It has no remote desktop, arbitrary command execution, personal activity logging or machine-wide installer. See README.md for version checks, app sharing, the lab terminal and the optional editor.
+
+## Student download
+
+The public sign-in page and /join offer a single Python application download. Device Registration provides a shareable student link. The launcher fills in the server address, asks for confirmation, prepares the client environment and reuses a matching registration. No separate ZIP transfer, extraction or Node setup is needed. Python and first-run internet access are required. Windows uses the panel and Linux/macOS use the console. Live Render and Windows file association remain unverified.

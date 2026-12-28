@@ -23,7 +23,7 @@ from simulator.virtual_lab import FAULTS, SCENARIOS, log, seat, tick
 
 from .actions import find, perform, queue, require, summary
 from .analytics import concepts, record_run
-from .download import student_bundle
+from .download import student_bundle, student_launcher
 from .engine import allocate, analyse, diagnose
 from .schemas import Action, Beat, Login, Mode, Pair, Result, Student
 from .storage import Archive, Device, File, Job, Lab, home, jobs, tx
@@ -95,6 +95,28 @@ def health():
             "frontend/dist/index.html"
         )
     return Response("ok" if ready else "unavailable", status_code=200 if ready else 503)
+
+
+@app.get("/join")
+def join():
+    from fastapi.responses import FileResponse
+
+    return FileResponse("frontend/dist/index.html", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/LabPulse-Student.pyz")
+def launcher(request: Request):
+    server = str(request.base_url).rstrip("/")
+    if hosted:
+        server = str(request.base_url.replace(scheme="https")).rstrip("/")
+    return Response(
+        student_launcher(server),
+        media_type="application/octet-stream",
+        headers={
+            "Content-Disposition": 'attachment; filename="LabPulse-Student.pyz"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @app.get("/student.zip")

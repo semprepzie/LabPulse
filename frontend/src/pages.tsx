@@ -683,19 +683,19 @@ export function Pages(ctx: Context & { page: string }) {
       <section>
         <h2>Register a student laptop</h2>
         <p>
-          On the laptop, download and extract the student kit. Install Python
-          3.12, run setup_student.bat once, then start_student.bat. Minimize the
-          status panel to work normally. Students may enable lab app sharing and
-          approved installs on their own laptop.
+          Share this student link. Open it on the laptop and download the
+          launcher. Once setup finishes, generate a code and approve the matching PC.
         </p>
         <p>
-          Student kit ·{" "}
-          <a className="text" href="/student.zip" download>
-            {window.location.origin}/student.zip
-          </a>
-        </p>
-        <p>
-          Faculty URL · <strong>{window.location.origin}</strong>
+          <a className="text" href="/join" target="_blank" rel="noreferrer">{window.location.origin}/join</a>
+          <button onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(window.location.origin + "/join");
+              msg("Student link copied");
+            } catch {
+              msg("Select and copy the student link above.");
+            }
+          }}>Copy student link</button>
         </p>
         {["127.0.0.1", "localhost"].includes(location.hostname) && (
           <p>

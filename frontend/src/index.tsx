@@ -33,6 +33,32 @@ export type Context = {
   switchMode: (s: string) => void;
   logout: () => void;
 };
+function StudentDownload() {
+  return (
+    <div className="login">
+      <section className="join-card">
+        <Brand />
+        <h1>Connect your laptop</h1>
+        <p>Faculty server · <strong>{location.origin}</strong></p>
+        <a className="student-download" href="/LabPulse-Student.pyz" download>
+          Download LabPulse Student ↓
+        </a>
+        <p>Single file · Windows · No extraction needed</p>
+        <ol>
+          <li>Install <a href="https://www.python.org/downloads/windows/">Python 3.12</a> with the Python launcher and Tcl/Tk if needed.</li>
+          <li>Open <strong>LabPulse-Student.pyz</strong>. Check the server address and type <strong>y</strong> to install. Keep the file to reconnect.</li>
+          <li>Enter the one-use code from faculty and wait for approval. Minimize the panel to work normally.</li>
+        </ol>
+        <p>Connected laptops share computer health and tool versions. Running app details and software installs are optional. Close the panel to disconnect.</p>
+        <details><summary>Other ways to start</summary>
+          <p>In the download folder, run <code>py -3.12 LabPulse-Student.pyz</code> on Windows or <code>python3 LabPulse-Student.pyz</code> on Linux or macOS. The console client stops with Ctrl+C.</p>
+          <a href="/student.zip" download>Download the manual ZIP kit</a>
+        </details>
+        <a className="text" href="/">Faculty sign in →</a>
+      </section>
+    </div>
+  );
+}
 function Login({ done }: { done: () => void }) {
   const [err, set] = useState("");
   return (
@@ -65,9 +91,10 @@ function Login({ done }: { done: () => void }) {
           Open control centre <ArrowRight />
         </button>
         <span className="red">{err}</span>
-        <a className="text" href="/student.zip" download>
-          Download student kit ↓
+        <a className="student-download" href="/LabPulse-Student.pyz" download>
+          Download LabPulse Student ↓
         </a>
+        <a className="text" href="/join">Student setup instructions →</a>
       </form>
     </div>
   );
@@ -729,6 +756,6 @@ function Drawer({ s, ctx: { lab, open, act } }: { s: Seat; ctx: Context }) {
 }
 createRoot(document.getElementById("root")!).render(
   <HashRouter>
-    <App />
+    {location.pathname === "/join" ? <StudentDownload /> : <App />}
   </HashRouter>,
 );
