@@ -1,0 +1,276 @@
+"""Visible student client. Run from the repository root with python -m agent.main."""
+
+import argparse
+import json
+import secrets
+import subprocess
+import threading
+import time
+import webbrowser
+from pathlib import Path
+
+import httpx
+import psutil
+import uvicorn
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from catalog import STARTER, TITLES
+
+from .files import deliver
+from .practical import capabilities, exercise, initialise, install, reference
+
+
+def metrics(root):
+    ram = psutil.virtual_memory()
+    disk = psutil.disk_usage(str(root))
+    return {
+        "cpu": psutil.cpu_percent(),
+        "ram": ram.percent,
+        "available": round(ram.available / 1e9, 2),
+        "free": round(disk.free / 1e9, 2),
+        "disk": disk.percent,
+        "uptime": int(time.time() - psutil.boot_time()),
+    }
+
+
+def save(path, obj):
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(obj))
+    tmp.chmod(0o600)
+    tmp.replace(path)
+
+
+def execute(root, task, allow_install):
+    p = task["practical"]
+    data = task["payload"]
+    if task["expires"] < time.time():
+        raise ValueError("Task expired")
+    if task["kind"] == "check":
+        report = reference(root, p)
+        ok = all(s["state"] == "PASS" for s in report["stages"])
+        return dict(
+            **report, ok=ok, detail="Verified 50" if ok else "Inspect failed stages"
+        )
+    if task["kind"] == "deliver":
+        detail = deliver(root, data)
+    elif task["kind"] == "restore":
+        detail = deliver(root, data, True)
+    elif task["kind"] == "install" and allow_install:
+        detail = install(root, data["package"])
+    else:
+        raise ValueError(
+            "Task not authorised locally. Enable --allow-install for approved packages."
+        )
+    return {"ok": True, "detail": detail}
+
+
+class Client:
+    def __init__(self, root, config, allow_install):
+        self.root = root
+        self.config = config
+        self.allow = allow_install
+        self.http = httpx.Client(
+            base_url=config["server"],
+            headers={"Authorization": "Bearer " + config["token"]},
+            timeout=8,
+            trust_env=False,
+        )
+        self.info = {
+            "id": config["id"],
+            "online": False,
+            "message": "Connecting",
+            "titles": TITLES,
+            "starter": STARTER,
+        }
+        self.pending = None
+        self.running = None
+        self.caps = capabilities(root)
+        self.ledger = root / "tasks.json"
+        self.results = (
+            json.loads(self.ledger.read_text()) if self.ledger.exists() else {}
+        )
+        self.choice = None
+
+    def post(self, path, body):
+        r = self.http.post("/api/" + path, json=body)
+        if not r.is_success:
+            raise ValueError(str(r.json()["detail"])[:300])
+        return r.json()
+
+    def work(self, task):
+        key = task["id"]
+        self.results[key] = {
+            "ok": False,
+            "detail": "Interrupted before confirmation; retry manually",
+        }
+        save(self.ledger, self.results)
+        try:
+            print("Approved task:", task["kind"], task["practical"], flush=True)
+            if task["kind"] == "restore" and self.choice != (key, "accept"):
+                raise ValueError("Student declined restore")
+            result = execute(self.root, task, self.allow)
+            if task["kind"] == "restore":
+                self.info["recovered"] = task["payload"]["code"]
+            if task["kind"] == "install":
+                self.caps = capabilities(self.root)
+        except (
+            ValueError,
+            KeyError,
+            OSError,
+            RuntimeError,
+            TypeError,
+            httpx.HTTPError,
+            subprocess.SubprocessError,
+        ) as e:
+            result = {"ok": False, "detail": str(e)[-1200:]}
+        self.results[key] = result
+        save(self.ledger, self.results)
+        self.running = None
+        self.choice = None
+        self.pending = None
+
+    def loop(self):
+        while True:
+            try:
+                self.config["seq"] = max(self.config["seq"] + 1, time.time_ns())
+                save(self.root / "config.json", self.config)
+                reply = self.post(
+                    "heartbeat",
+                    {
+                        "seq": self.config["seq"],
+                        "caps": self.caps,
+                        "metrics": metrics(self.root),
+                    },
+                )
+                task = reply.pop("task")
+                if not self.info["online"]:
+                    print("Connected as", self.info["id"], flush=True)
+                if reply["practical"] != self.info.get("practical") or reply[
+                    "session"
+                ] != self.info.get("session"):
+                    self.info.pop("recovered", None)
+                self.info.update(**reply, online=True, message="Connected")
+                if task and not self.running:
+                    key = task["id"]
+                    if key in self.results:
+                        self.post("result", dict(id=key, **self.results[key]))
+                    elif task["kind"] == "restore" and (
+                        not self.choice or self.choice[0] != key
+                    ):
+                        self.pending = task
+                    else:
+                        self.running = key
+                        threading.Thread(
+                            target=self.work, args=(task,), daemon=True
+                        ).start()
+                elif not task:
+                    self.pending = None
+                    self.choice = None
+            except (
+                ValueError,
+                KeyError,
+                OSError,
+                RuntimeError,
+                TypeError,
+                httpx.HTTPError,
+                subprocess.SubprocessError,
+            ) as e:
+                self.pending = None
+                self.choice = None
+                if self.info["message"] != str(e):
+                    print(str(e), flush=True)
+                self.info.update(online=False, message=str(e))
+            time.sleep(5)
+
+
+def local_app(client, port):
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1"])
+
+    @app.get("/local")
+    def state():
+        return dict(
+            **client.info,
+            restore=client.pending["payload"]["alias"] if client.pending else None,
+        )
+
+    @app.post("/local")
+    async def request(req: Request):
+        if (
+            req.headers.get("origin") != f"http://127.0.0.1:{port}"
+            or req.headers.get("x-labpulse") != "student"
+        ):
+            raise HTTPException(403, "Local requests only")
+        body = await req.json()
+        kind = body.get("kind")
+        if kind in ("accept", "decline") and client.pending:
+            client.choice = (client.pending["id"], kind)
+            return {"message": "Response recorded"}
+        data = {
+            "kind": kind,
+            "session": body.get("session"),
+            "practical": body["practical"],
+            "text": body.get("text", ""),
+        }
+        if kind == "run":
+            data["run"] = exercise(data["text"])
+            data["text"] = ""
+        try:
+            result = client.post("student", data)
+            return {**result, "run": data.get("run")}
+        except (ValueError, httpx.HTTPError) as exc:
+            raise HTTPException(400, str(exc))
+
+    app.mount("/", StaticFiles(directory="frontend/dist", html=True))
+    return app
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--root", type=Path, default=Path.home() / ".labpulse")
+    parser.add_argument("--server")
+    parser.add_argument("--code")
+    parser.add_argument("--port", type=int, default=3100)
+    parser.add_argument("--allow-install", action="store_true")
+    parser.add_argument("--no-browser", action="store_true")
+    args = parser.parse_args()
+    root = args.root.resolve()
+    initialise(root)
+    path = root / "config.json"
+    if path.exists():
+        config = json.loads(path.read_text())
+    else:
+        address = args.server or input("Faculty URL (http://IP:3000): ").strip()
+        code = args.code or input("One-use pairing code: ").strip()
+        uid = root / "installation"
+        if not uid.exists():
+            uid.write_text(secrets.token_hex(20))
+        r = httpx.post(
+            address.rstrip("/") + "/api/register",
+            json={"code": code, "installation": uid.read_text()},
+            trust_env=False,
+        )
+        if not r.is_success:
+            raise SystemExit(r.text)
+        config = dict(**r.json(), server=address, seq=0)
+        save(path, config)
+    client = Client(root, config, args.allow_install)
+    print(
+        "LabPulse active • sends system metrics and exercise results every 5s. Ctrl+C stops. Packages:",
+        args.allow_install,
+        flush=True,
+    )
+    threading.Thread(target=client.loop, daemon=True).start()
+    url = f"http://127.0.0.1:{args.port}/student.html"
+    print(url, flush=True)
+    if not args.no_browser:
+        threading.Timer(1, lambda: webbrowser.open(url)).start()
+    uvicorn.run(
+        local_app(client, args.port), host="127.0.0.1", port=args.port, access_log=False
+    )
+
+
+if __name__ == "__main__":
+    main()

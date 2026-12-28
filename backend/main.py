@@ -1,0 +1,462 @@
+import asyncio
+import os
+import secrets
+import time
+from typing import Annotated
+
+import bcrypt
+from fastapi import (
+    Depends,
+    FastAPI,
+    Header,
+    Request,
+    Response,
+    WebSocket,
+    WebSocketDisconnect,
+)
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import func, select
+from sqlalchemy.orm.attributes import flag_modified
+
+from catalog import NEEDS, PACKAGES, TITLES, digest
+from simulator.virtual_lab import FAULTS, SCENARIOS, log, seat, tick
+
+from .actions import find, perform, queue, require, summary
+from .analytics import concepts, record_run
+from .engine import allocate, analyse, diagnose
+from .schemas import Action, Beat, Login, Mode, Pair, Result, Student
+from .storage import Archive, Device, File, Job, Lab, home, jobs, tx
+
+app = FastAPI(title="LabPulse", version="1.0")
+password = home / "password.hash"
+if not password.exists():
+    secret = os.getenv("LAB_PASSWORD") or secrets.token_urlsafe(12)
+    if not os.getenv("LAB_PASSWORD"):
+        print("First login password (save now):", secret, flush=True)
+    password.write_bytes(bcrypt.hashpw(secret.encode(), bcrypt.gensalt()))
+    del secret
+sessions = {}
+codes = {}
+attempts = {}
+
+
+def authenticated(cookies):
+    return sessions.get(cookies.get("faculty"), 0) > time.time()
+
+
+def faculty(request: Request):
+    require(authenticated(request.cookies), "Sign in required", 401)
+    if request.method == "POST":
+        require(
+            request.headers.get("x-labpulse") == "faculty",
+            "Missing request header",
+            403,
+        )
+
+
+admin = [Depends(faculty)]
+
+
+@app.get("/api/session")
+def session_status(request: Request):
+    return {"authenticated": authenticated(request.cookies)}
+
+
+@app.post("/api/login")
+def login(data: Login, response: Response, request: Request):
+    ip = request.client.host
+    recent = [x for x in attempts.get(ip, []) if time.time() - x < 60]
+    require(len(recent) < 8, "Try again in a minute", 429)
+    attempts[ip] = [*recent, time.time()]
+    require(
+        len(data.password.encode()) <= 72
+        and bcrypt.checkpw(data.password.encode(), password.read_bytes()),
+        "Incorrect password",
+        401,
+    )
+    token = secrets.token_urlsafe(32)
+    sessions[token] = time.time() + 43200
+    response.set_cookie(
+        "faculty", token, httponly=True, samesite="strict", max_age=43200
+    )
+    attempts.pop(ip, None)
+    return {"ok": True}
+
+
+@app.post("/api/logout", dependencies=admin)
+def logout(request: Request, response: Response):
+    sessions.pop(request.cookies.get("faculty"), None)
+    response.delete_cookie("faculty")
+
+
+@app.post("/api/pairing", dependencies=admin)
+def pairing():
+    code = secrets.token_hex(5).upper()
+    codes[code] = time.time() + 300
+    return {"code": code}
+
+
+@app.post("/api/register")
+def register(data: Pair):
+    with tx() as db:
+        require(
+            codes.pop(data.code.upper(), 0) > time.time(),
+            "Invalid or expired code",
+            403,
+        )
+        previous = db.scalar(
+            select(Device).where(Device.installation == data.installation)
+        )
+        obj = db.get(Lab, "real")
+        if previous:
+            require(
+                not any(d["id"] == previous.id for d in obj.data["seats"]),
+                "Installation already registered",
+                409,
+            )
+            previous.installation = secrets.token_hex(20)
+        token = secrets.token_urlsafe(32)
+        pc = f"PC-{db.scalar(select(func.count()).select_from(Device)) + 1:02}"
+        db.add(
+            Device(id=pc, installation=data.installation, token=digest(token.encode()))
+        )
+        obj.data["seats"].append(dict(**seat(pc), disabled=True))
+        log(obj.data, "Approval requested", pc)
+        flag_modified(obj, "data")
+        return {"id": pc, "token": token}
+
+
+def device(db, auth):
+    dev = db.scalar(
+        select(Device).where(
+            Device.token == digest(auth.removeprefix("Bearer ").encode())
+        )
+    )
+    require(dev, "Invalid or revoked token", 401)
+    require(dev.approved, "Waiting for faculty approval", 403)
+    lab = db.get(Lab, "real")
+    flag_modified(lab, "data")
+    return dev, lab, find(lab.data, dev.id)
+
+
+Auth = Annotated[str, Header()]
+
+
+@app.post("/api/heartbeat")
+def heartbeat(data: Beat, authorization: Auth):
+    with tx() as db:
+        dev, obj, d = device(db, authorization)
+        lab = obj.data
+        require(data.seq > dev.sequence, "Stale heartbeat", 409)
+        dev.sequence = data.seq
+        now = time.time()
+        if now - d["seen"] >= 15:
+            d["checks"].clear()
+            log(lab, "Connected", dev.id)
+        if d["caps"] != data.caps:
+            d["previous"] = d["checks"].get(lab["practical"]) or d.get("previous")
+            d["checks"].clear()
+        d.update(seen=now, caps=data.caps, metrics=data.metrics.model_dump())
+        d["history"] = (d["history"] + [d["metrics"]])[-20:]
+        task = None
+        for j in jobs(db):
+            if j.pc != dev.id:
+                continue
+            if j.expires < now:
+                j.state = "Expired"
+                continue
+            if j.kind == "restore":
+                src = next(
+                    (s for s in lab["seats"] if s["id"] == j.payload["source"]), None
+                )
+                if (
+                    not src
+                    or src["alias"] != j.payload["alias"]
+                    or d["alias"]
+                    or src.get("checkpoint", {}).get("hash") != j.payload["hash"]
+                ):
+                    j.state = "Superseded"
+                    continue
+            j.state = "Running"
+            task = {
+                "id": j.id,
+                "kind": j.kind,
+                "practical": j.practical,
+                "payload": j.payload,
+                "expires": j.expires,
+            }
+            break
+        return {
+            "task": task,
+            "practical": lab["practical"],
+            "alias": d["alias"],
+            "session": lab["start"],
+            "sharing": d.get("preview", {}).get("until", 0),
+            "help": d["help"],
+            "reply": d.get("reply", ""),
+            "notice": lab.get("notice", ""),
+            "submission": d.get("submission", {}).get("state", ""),
+        }
+
+
+@app.post("/api/result")
+def result(data: Result, authorization: Auth):
+    with tx() as db:
+        dev, obj, d = device(db, authorization)
+        lab = obj.data
+        job = db.get(Job, data.id)
+        require(
+            job
+            and job.pc == dev.id
+            and job.state == "Running"
+            and job.expires >= time.time()
+            and job.practical == lab["practical"],
+            "Stale job",
+            409,
+        )
+        p = job.practical
+        if job.kind == "check":
+            require(
+                [s.name for s in data.stages]
+                == [
+                    *NEEDS[p],
+                    "Disk space",
+                    "Execution",
+                    "Output file",
+                    "Verification",
+                ],
+                "Incomplete stages",
+            )
+            require(
+                data.ok == all(s.state == "PASS" for s in data.stages),
+                "Inconsistent check result",
+            )
+            if data.ok and any(
+                t["state"] == "FAIL"
+                for t in (d.pop("previous", None) or d["checks"].get(p, {})).get(
+                    "stages", []
+                )
+            ):
+                log(lab, "Reference restored", dev.id, p)
+            d["checks"][p] = {
+                "stages": [s.model_dump() for s in data.stages],
+                "ms": data.ms,
+                "time": time.time(),
+            }
+        if job.kind == "deliver":
+            d["delivery"] = data.detail
+        if job.kind == "restore" and data.ok:
+            require(
+                not d["alias"]
+                and any(
+                    s["id"] == job.payload["source"]
+                    and s["alias"] == job.payload["alias"]
+                    for s in lab["seats"]
+                ),
+                "Reassignment changed",
+                409,
+            )
+            d["alias"] = job.payload["alias"]
+            d["restored"] = job.payload["hash"]
+            for src in lab["seats"]:
+                if src["id"] == job.payload["source"]:
+                    src["alias"] = ""
+        if job.kind in ("install", "deliver"):
+            d["previous"] = d["checks"].get(p) or d.get("previous")
+            d["checks"].clear()
+            queue(db, d, "check", p, {})
+        job.state = "Passed" if data.ok else "Failed"
+        job.result = data.detail
+        log(lab, job.kind + " • " + job.state, dev.id, data.detail[:240])
+        flag_modified(obj, "data")
+        return {"ok": True}
+
+
+@app.post("/api/student")
+def student(data: Student, authorization: Auth):
+    with tx() as db:
+        dev, obj, d = device(db, authorization)
+        lab = obj.data
+        p = lab["practical"]
+        now = time.time()
+        require(
+            data.session == lab["start"],
+            "Session changed. Wait for the agent to reconnect.",
+            409,
+        )
+        require(p == data.practical, "Practical changed", 409)
+        kind = data.kind
+        text = data.text
+        detail = ""
+        if kind == "help":
+            require(text.strip())
+            d.update(question=text[:500], asked=now, help="Requested", reply="")
+        elif kind == "run":
+            require(data.run)
+            d["attempts"] = (
+                (d["attempts"] + 1 if data.run.error == d["run"].get("error") else 1)
+                if data.run.error
+                else 0
+            )
+            d["run"] = dict(**data.run.model_dump(), time=now)
+            detail = data.run.error or "Output passed"
+        elif kind == "share":
+            d["preview"] = {"code": text, "until": now + 60}
+        elif kind == "stop":
+            d.pop("preview", None)
+        else:
+            require(text.strip(), "Empty workspace")
+            item = {
+                "code": text,
+                "hash": digest(text.encode()),
+                "practical": p,
+                "time": now,
+                "alias": d["alias"] or dev.id,
+            }
+            if not d["alias"]:
+                d["alias"] = dev.id
+            if kind == "submit":
+                r = d["run"]
+                require(
+                    r.get("hash") == item["hash"], "Run this version before submitting"
+                )
+                require(
+                    d.get("submission", {}).get("hash") != item["hash"],
+                    "Already submitted",
+                    409,
+                )
+                try:
+                    correct = abs(float(r["output"]) - 50) <= 1e-6
+                except ValueError:
+                    correct = False
+                item["state"] = (
+                    "Submitted" if not r["error"] and correct else "Validation failed"
+                )
+                d["submission"] = item
+                detail = item["state"]
+            else:
+                d["checkpoint"] = item
+            db.add(File(pc=dev.id, kind=kind, practical=p, data=item))
+        log(lab, "student request" if kind == "help" else kind, dev.id, detail)
+        if kind == "run":
+            record_run(lab, d, diagnose(d, p, now))
+        if kind == "submit":
+            d["submission"]["version"] = db.scalar(
+                select(func.count())
+                .select_from(File)
+                .where(File.pc == dev.id, File.kind == "submit", File.practical == p)
+            )
+        return {"message": detail or "Saved"}
+
+
+@app.post("/api/action", dependencies=admin)
+def action(a: Action):
+    with tx() as db:
+        obj = db.get(Lab, a.mode)
+        obj.data = perform(db, obj.data, a)
+        flag_modified(obj, "data")
+    return {"ok": True}
+
+
+@app.get("/api/state", dependencies=admin)
+def state(mode: Mode = "real"):
+    with tx() as db:
+        obj = db.get(Lab, mode)
+        lab = obj.data
+        now = time.time()
+        if mode == "sim":
+            if now - lab.get("last", 0) >= 2:
+                tick(lab, now)
+                lab["last"] = now
+                flag_modified(obj, "data")
+            else:
+                for s in lab["seats"]:
+                    if "offline" not in s["faults"]:
+                        s["seen"] = now
+        data = {**lab, **analyse(lab, now)}
+        for d in data["seats"]:
+            if d.get("preview", {}).get("until", 0) < now or not d["online"]:
+                d.pop("preview", None)
+            if "checkpoint" in d:
+                d["checkpoint"] = {
+                    k: v for k, v in d["checkpoint"].items() if k != "code"
+                }
+        data["allocation"] = allocate(
+            data["seats"], lab["requests"], lab["reserved"], now
+        )
+        data["jobs"] = []
+        data["concepts"] = concepts(lab["events"])
+        if mode == "real":
+            for j in db.scalars(select(Job).order_by(Job.created.desc()).limit(100)):
+                if j.state in ("Queued", "Running") and j.expires < now:
+                    j.state = "Expired"
+                data["jobs"].append(
+                    {
+                        "id": j.id,
+                        "pc": j.pc,
+                        "kind": j.kind,
+                        "state": j.state,
+                        "result": j.result,
+                        "time": j.created,
+                        "practical": j.practical,
+                    }
+                )
+        data.update(
+            mode=mode,
+            now=now,
+            titles=TITLES,
+            needs=NEEDS,
+            packages=PACKAGES,
+            scenarios=SCENARIOS,
+            faultOptions=FAULTS,
+            archives=[
+                {"id": i, "created": t}
+                for i, t in db.execute(
+                    select(Archive.id, Archive.created)
+                    .where(Archive.mode == mode)
+                    .order_by(Archive.id.desc())
+                )
+            ],
+        )
+        return data
+
+
+@app.get("/api/submissions", dependencies=admin)
+def submissions(pc: str, practical: str):
+    with tx() as db:
+        rows = db.scalars(
+            select(File)
+            .where(File.pc == pc, File.practical == practical, File.kind == "submit")
+            .order_by(File.created.desc())
+        )
+        return [dict(id=r.id, created=r.created, **r.data) for r in rows]
+
+
+@app.get("/api/report", dependencies=admin)
+def report(mode: Mode, id: int | None = None):
+    with tx() as db:
+        if id:
+            entry = db.get(Archive, id)
+            require(entry and entry.mode == mode, "Unknown archive", 404)
+            return entry.report
+        return summary(db.get(Lab, mode).data)
+
+
+@app.websocket("/live")
+async def live(ws: WebSocket):
+    if not authenticated(ws.cookies) or ws.headers.get("origin", "").split("://")[
+        -1
+    ] != ws.headers.get("host"):
+        await ws.close(code=1008)
+        return
+    await ws.accept()
+    try:
+        while authenticated(ws.cookies):
+            await ws.send_json({"refresh": time.time()})
+            await asyncio.sleep(2)
+    except (OSError, RuntimeError, WebSocketDisconnect):
+        pass
+
+
+if os.path.isdir("frontend/dist"):
+    app.mount("/", StaticFiles(directory="frontend/dist", html=True))

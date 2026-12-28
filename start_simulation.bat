@@ -1,0 +1,6 @@
+@echo off
+cd /d "%~dp0"
+if not exist frontend\dist\index.html call setup_faculty.bat
+cd /d "%~dp0"
+.venv\Scripts\python.exe server.py --open
+pause

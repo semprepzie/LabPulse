@@ -1,2 +1,63 @@
 # LabPulse
-LabPulse application
+
+LabPulse checks whether computers can run a specific practical, separates reference failures from student exercise errors, and helps a faculty member repair a lab before class. The faculty server serves the built React app, stores evidence locally and communicates with visible student agents. Simulation works without student machines.
+
+## Start on Windows
+
+Use Python 3.12 with pip, Node.js 22 LTS and npm. Ensure the commands `python` and `npm` work in a fresh terminal. Run from the repository root. Use separate copies of the source on each laptop. Never distribute the faculty runtime folder or student configuration.
+
+1. On the faculty machine run `setup_faculty.bat` once while online.
+2. Start **one** of `start_simulation.bat` for loopback or `start_faculty.bat` for a trusted private LAN. Keep the console open. Both serve both modes. The first visit defaults to Simulation.
+3. Open `http://127.0.0.1:3000/`. Save the first-start password printed in the faculty console. Only its bcrypt hash is retained. To set a password before first start or reset a forgotten password, stop the server and run `.venv\Scripts\python scripts\password.py` from the root.
+4. On each student device run `setup_student.bat` once, then `start_student.bat`. Choose whether to allow package installs. Enter the faculty URL including scheme and port, for example `http://192.168.1.10:3000`. Under **Real → Device Registration** generate a different code for each student. Type it into the student console within five minutes. Check the displayed PC number and approve the pending device on the faculty dashboard.
+5. The student browser opens `http://127.0.0.1:3100/student.html` on that student's own machine. Use Ctrl+C to stop each process. A registered agent reuses its own configuration on restart.
+6. In **Practical Validation**, select an exercise, set class size, click **Apply**, then **RUN COMPLETE LAB CHECK**. Allow two heartbeat cycles plus the execution time. Select a computer to inspect stage evidence.
+
+## Linux or macOS
+
+Use Python 3.11 or 3.12 and Node 22+. These commands also set up one computer for both roles.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r backend/requirements.txt -r agent/requirements.txt
+(cd frontend && npm ci && npm run build)
+.venv/bin/python server.py --open
+```
+
+For trusted LAN operation add `--lan`. The default bind address is loopback. To change ports use `--port 3010` and supply that port at pairing. For students use a separate terminal and run the following.
+
+```sh
+.venv/bin/python -m agent.main
+```
+
+Opt into approved installations with `--allow-install`. For a three-process rehearsal use separate roots and ports, for example `--root .runtime/seat1 --port 3101`, then seat2/3102 and seat3/3103. These processes share the host's physical resources. Avoid running multiple copies against one root.
+
+## Practical requirements and data
+
+- The server uses FastAPI, SQLAlchemy, SQLite, Pydantic and authenticated WebSockets. The browser uses React, TypeScript, Vite, Tailwind, Lucide, React Router, Recharts and CodeMirror. The agent uses psutil, HTTPX and an isolated Python environment. Build assets locally before running. Runtime needs no CDN or external AI.
+- Basic Python and SQLite use the Python distribution. C needs GCC on PATH. Java needs a JDK with Java and javac or the standard JDK compiler module. Data analysis needs the approved NumPy and pandas wheels in each **agent** environment. Install pandas from Software Distribution to include the approved NumPy version. Ensure 500 MB free. Verify actual import results in the jobs list and rerun reference checks after manual fixes.
+- The student editor supports a restricted arithmetic exercise for all five reference templates. It interprets numeric expressions, variable assignments, lists, indexing, sum, len and print. A full programming language and general file execution are outside its scope. Submitted and checkpointed code is explicitly sent as text. A successful run is distinct from faculty review.
+- `.runtime/` holds faculty data. Set `LAB_HOME` to change it. See `.env.example` for shell variables. Student state is in `~/.labpulse/` by default. Delivered files and recoveries use new folders. Use the original `sample_data/marks.csv` to replace a missing dataset. If a different file already exists, preserve it and move it manually before redelivery.
+- For a local offline wheel cache run `.venv/bin/python -m agent.wheels wheels pandas requests` on a trusted computer matching the students' Python version, platform and architecture. Copy the whole generated folder to each student's `~/.labpulse/wheels`. Its presence forces offline installation. The manifest detects changed bytes. Authenticate the copy separately because the manifest itself is unsigned. Rebuild a clean cache when versions change.
+
+## Testing
+
+Run `run_tests.bat` after faculty setup, or `.venv/bin/python -m pytest -q` and `cd frontend && npm run build`. For the optional live test, install Playwright in the faculty environment, run `python -m playwright install chromium` and then `python scripts/expo_smoke.py` with that environment active. This launches a temporary server, three new agents and a headless browser. It cleans up the test processes and isolated state.
+
+## Troubleshooting
+
+| Symptom | Action |
+| --- | --- |
+| Missing Python, pip, venv or Node | Install the recommended releases with PATH enabled. Linux may require python3-venv. Reopen the terminal and rerun setup. |
+| Port busy or stale build | Stop the previous process or select another port. Build from frontend before starting either server. |
+| Student cannot connect | Start faculty with --lan. Use the faculty Wi-Fi IPv4 address, never another laptop's loopback. Check the private firewall rule for TCP 3000 and hotspot client isolation. |
+| Pairing rejected or revoked | Generate a fresh one-use code. Check approval. Revoke the previous registration before moving the student's config.json aside and re-pairing. Preserve work and protect old tokens. |
+| Failed package import | Inspect the job result. Check opt-in, disk and wheel availability. Use matching Python 3.12 on all machines. Requeue the approved package. |
+| SQLite error | Stop duplicate servers, check folder permissions and free space, back up the runtime directory, then use a fresh LAB_HOME to isolate the problem. |
+| Stale readings | Synchronise laptop clocks, restart the visible agent, then revalidate. Missing heartbeats are unknown after 15 seconds. |
+
+## Security and scope
+
+Use an isolated, trusted network with consenting users and synthetic student aliases. HTTP and ws are unencrypted. Do not publish the server publicly. Protect local accounts, browser storage, backups, tokens, and database files. Before any broader deployment add TLS/WSS and Secure cookies, stronger user identity and recovery ownership checks, managed device trust, request rate and size limits at a reverse proxy, data retention rules and a security review. One server process is supported.
+
+Read [architecture](ARCHITECTURE.md), [judge walkthrough](DEMO_GUIDE.md), [status](IMPLEMENTATION_STATUS.md), [test results](TEST_RESULTS.md), [mentor explanation](MENTOR_EXPLANATION.md) and [viva questions](VIVA_QUESTIONS.md).

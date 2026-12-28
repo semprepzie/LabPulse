@@ -1,0 +1,26 @@
+# LabPulse test results
+
+Environment: Linux x86-64, Python 3.12.14, Node 24.22.3, SQLite, local Chromium and Playwright. All real client processes shared one physical host.
+
+| Check | Observed outcome |
+| --- | --- |
+| `.venv/bin/python -m pytest -q` | 27 passed. One Starlette deprecation warning for HTTPX TestClient integration. |
+| `cd frontend && npm run build` | TypeScript strict checks and Vite production build passed for both HTML entry points. |
+| `scripts/expo_smoke.py` | Passed against a fresh temporary database with three separately paired agent processes. All three passed Basic Python. |
+| Browser navigation | 31 sidebar routes and 30 tool cards opened the expected page. Checked horizontal overflow at 1366×768 and dashboard layout at 1920×1080. Final smoke run recorded no console or page errors. |
+| Browser interaction | Forced socket closure and observed reconnection. Simulated grouped repair cleared the dependency while leaving the coding error. CSV download, student syntax error, incorrect and correct output, checkpoint, snapshot start and stop, submission and review passed. |
+| Hybrid and simulation | Three real plus ten virtual seats displayed 13 cards and counted only three ready real seats. Pause/resume, reset to 60 and all-seat low-disk injection changed the decision to insufficient capacity. |
+| Real package workflow | Three fresh agent environments independently failed NumPy and pandas checks. Faculty dispatched approved pandas installation including NumPy. All three imported both and revalidated to 50. |
+| Real reference checks | Basic Python, pandas, SQLite, GCC C and OpenJDK 21 Java each produced and verified 50 locally. Java initially lacked a javac launcher. The installed JDK compiler module fallback was implemented and passed. |
+| Local cache | Downloaded requests and dependencies, installed requests 2.32.5 from an offline wheel directory and verified import. Tampering with a copied wheel caused integrity rejection. |
+| Additional live flows | Student accepted recovery on another process, recovered text matched the saved print expression. A help request received a faculty reply. Delivered sample.txt bytes matched the original. |
+
+The pytest suite covers code and file restrictions, bad tokens, duplicate enrollment, approval, stale reports, reconnect, duplicate jobs, practical changes, session snapshots, revocation, output validation, matching, unknowns, diagnosis, grouping, overlap planning, checkpoint integrity, five simulation sizes and isolation.
+
+## Corrections and limits
+
+Early integration found lost job evidence after a database flush, a report field collision, a pre-login socket connection and Java launcher detection. Corrected those paths and reran affected checks. A browser test initially clicked the Simulation sidebar heading instead of the mode control. The scoped selector passed on rerun. Renamed the standalone Playwright script to keep it separate from pytest discovery.
+
+No outstanding failures in the executed final suite. These results do not establish compatibility with four physical laptops, Windows batch execution, hotspot Wi-Fi, firewalls, PDF printing, every UI branch, every package version combination or sustained real-device load. See IMPLEMENTATION_STATUS.md for feature limits.
+
+A clean npm ci followed by build, TypeScript unused-symbol checks, Ruff and git diff whitespace checks passed. npm warns that Recharts 2 is a legacy branch. Upgrade and retest chart rendering before long-term deployment.

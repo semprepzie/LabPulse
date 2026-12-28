@@ -1,0 +1,102 @@
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+Mode = Literal["real", "sim"]
+Practical = Literal["python", "pandas", "sqlite", "c", "java"]
+Short = Annotated[str, StringConstraints(max_length=100)]
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+
+class Login(Strict):
+    password: str = Field(max_length=72)
+
+
+class Pair(Strict):
+    code: Short
+    installation: str = Field(min_length=20, max_length=80)
+
+
+class Metrics(Strict):
+    cpu: float = Field(ge=0, le=100)
+    ram: float = Field(ge=0, le=100)
+    free: float = Field(ge=0)
+    available: float = Field(ge=0)
+    uptime: int = Field(ge=0)
+    disk: float = Field(ge=0, le=100)
+
+
+class Beat(Strict):
+    seq: int = Field(gt=0, lt=2**62)
+    metrics: Metrics
+    caps: dict[Short, Short] = Field(max_length=12)
+
+
+class Stage(Strict):
+    name: Short
+    state: Literal["PASS", "FAIL", "SKIPPED"]
+    evidence: str = Field(max_length=1300)
+
+
+class Result(Strict):
+    id: Short
+    ok: bool
+    detail: str = Field(max_length=1500)
+    stages: list[Stage] = Field(default_factory=list, max_length=15)
+    ms: int = Field(default=0, ge=0)
+
+
+class Run(Strict):
+    error: Short
+    output: str = Field(max_length=2000)
+    message: str = Field(max_length=350)
+    line: int | None = None
+    ms: float
+    hash: Short
+
+
+class Student(Strict):
+    session: float | None = None
+    practical: Practical
+    kind: Literal["help", "run", "checkpoint", "submit", "share", "stop"]
+    text: str = Field(default="", max_length=4000)
+    run: Run | None = None
+
+
+class Action(Strict):
+    mode: Mode
+    action: Literal[
+        "approve",
+        "remove",
+        "select",
+        "check",
+        "install",
+        "deliver",
+        "help",
+        "review",
+        "allocate",
+        "archive",
+        "new_session",
+        "inject",
+        "reset",
+        "pause",
+        "resume",
+        "speed",
+        "repair",
+        "restore",
+        "confirm",
+        "settings",
+        "broadcast",
+        "rollback",
+    ]
+    ids: list[Short] = Field(default_factory=list, max_length=100)
+    value: Short = ""
+    count: int = Field(default=10, ge=1, le=100)
+    seed: int = Field(default=42, ge=0, le=1000000)
+    scenario: int = Field(default=0, ge=0, le=8)
+    requests: dict[Short, Practical] = Field(default_factory=dict, max_length=100)
+    content: str = Field(default="", max_length=683000)
+    confirmed: bool = False
