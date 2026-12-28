@@ -97,18 +97,24 @@ def health():
     return Response("ok" if ready else "unavailable", status_code=200 if ready else 503)
 
 
+@app.get("/join/")
 @app.get("/join")
 def join():
     from fastapi.responses import FileResponse
 
-    return FileResponse("frontend/dist/index.html", headers={"Cache-Control": "no-store"})
+    return FileResponse(
+        "frontend/dist/join.html", headers={"Cache-Control": "no-store"}
+    )
 
 
 @app.get("/LabPulse-Student.pyz")
 def launcher(request: Request):
     server = str(request.base_url).rstrip("/")
     if hosted:
-        server = str(request.base_url.replace(scheme="https")).rstrip("/")
+        server = (
+            os.getenv("RENDER_EXTERNAL_URL")
+            or str(request.base_url.replace(scheme="https"))
+        ).rstrip("/")
     return Response(
         student_launcher(server),
         media_type="application/octet-stream",

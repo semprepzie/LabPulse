@@ -39,6 +39,9 @@ def test(root):
             page.goto(url)
             page.get_by_text("Student setup instructions").click()
             page.get_by_text("Connect your laptop").wait_for()
+            assert page.title() == "LabPulse Student"
+            assert not page.locator('input[type="password"]').count()
+            assert page.url == url + "/join"
             assert page.evaluate("document.body.scrollWidth <= innerWidth")
             with page.expect_download() as download:
                 page.get_by_text("Download LabPulse Student").click()
@@ -55,7 +58,7 @@ def test(root):
             home = root / ".labpulse"
             home.mkdir()
             (home / "config.json").write_text(
-                json.dumps({"server": url, "token": "expired"})
+                json.dumps({"server": os.getenv("OLD_SERVER", url), "token": "expired"})
             )
         agent = subprocess.Popen(
             ["python3", file],

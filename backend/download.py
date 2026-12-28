@@ -24,7 +24,13 @@ def student_bundle():
         "frontend/LUCIDE-LICENSE.txt",
     ]
     assets = Path("frontend/dist/assets")
-    for pattern in ("student-*.js", "shared-*.js", "shared-*.css", "inter-*.woff2"):
+    for pattern in (
+        "student-*.js",
+        "play-*.js",
+        "shared-*.js",
+        "shared-*.css",
+        "inter-*.woff2",
+    ):
         files.extend(str(f) for f in assets.glob(pattern))
     output = BytesIO()
     with ZipFile(output, "w", ZIP_DEFLATED) as archive:

@@ -44,3 +44,7 @@ Production build, Ruff and 37 pytest cases passed. On Linux, python3 scripts/joi
 ## Free Render configuration
 
 Parsed render.yaml locally and checked one Free service without a disk. All 37 pytest cases passed. The TEST_FREE_RESET=1 scenario in scripts/join_smoke.py exercised a stale laptop registration against an empty server, launcher download, PAIR, faculty approval and Basic Python validation on Linux. Live provisioning and billing remain unverified.
+
+## Student routing and server switching
+
+The production build, Ruff and 37 pytest cases passed. Chromium downloaded the client from the student-only page, which showed no password field. Both fresh setup and TEST_FREE_RESET=1 with OLD_SERVER set to a different local server passed enrollment, approval and Basic Python validation. A local hosted test with an internal host and the supplied Render external URL verified both join routes, the embedded URL, the student prompt and the presence of all optional editor assets. Network access to the live service was blocked. Windows file association remains untested.

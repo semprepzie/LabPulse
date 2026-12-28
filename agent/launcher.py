@@ -1,6 +1,7 @@
 """Entry point for the downloadable LabPulse student Python application."""
 
 import hashlib
+import json
 import os
 import subprocess
 import sys
@@ -21,18 +22,32 @@ def main():
     python = env / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     with ZipFile(archive) as bundle:
         server = bundle.read("server.txt").decode()
-        print("LabPulse student setup for", server)
+        print("LabPulse Student | Connect this laptop")
+        print("Remote dashboard:", server)
+        print("Use a student pairing code. No faculty password is needed.")
         print("This installs the student client in", client)
         print(
             "While connected, the client shares computer health and lab tool versions."
         )
-        if (home / "config.json").exists():
-            print(
-                "If faculty confirmed the server lost registrations, type PAIR for a new code."
+        config = home / "config.json"
+        previous = json.loads(config.read_text())["server"] if config.exists() else None
+        if previous and previous.rstrip("/") != server:
+            print("This laptop was paired with", previous)
+            choice = (
+                input(
+                    "Type PAIR to switch this laptop to the dashboard above, or Enter to cancel: "
+                )
+                .strip()
+                .lower()
             )
-        choice = input("Continue with this faculty server? [y/N] ").strip().lower()
-        if choice not in ("y", "pair"):
-            return
+            if choice != "pair":
+                return
+        else:
+            if previous:
+                print("Type PAIR instead of y if your registration expired.")
+            choice = input("Connect as a STUDENT? [y/N] ").strip().lower()
+            if choice not in ("y", "pair"):
+                return
         app.mkdir(parents=True, exist_ok=True)
         bundle.extractall(app)
     if not python.exists():
@@ -59,14 +74,6 @@ def main():
         args.append("--pair")
     if os.name == "nt":
         args.append("--panel")
-    config = home / "config.json"
-    if config.exists():
-        import json
-
-        if json.loads(config.read_text())["server"] != server:
-            raise RuntimeError(
-                "Already paired with another server. Ask faculty to revoke the old pairing before changing servers."
-            )
     subprocess.run(args, cwd=app, check=True)
 
 

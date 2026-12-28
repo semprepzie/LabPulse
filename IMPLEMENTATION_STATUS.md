@@ -45,3 +45,5 @@ After deploying the new faculty service, replace the old student kit on each lap
 ## Student download
 
 The public sign-in page and /join offer a single Python application download. Device Registration provides a shareable student link. The launcher fills in the server address, asks for confirmation, prepares the client environment and reuses a matching registration. No separate ZIP transfer, extraction or Node setup is needed. Python and first-run internet access are required. Windows uses the panel and Linux/macOS use the console. Live Render and Windows file association remain unverified.
+
+The student setup page has its own build entry at /join and /join/. The faculty login links there before download. The launcher prefers the Render external URL, displays its student role and supports switching a previous installation via PAIR.
