@@ -64,6 +64,7 @@ function Login({ done }: { done: () => void }) {
           Open control centre <ArrowRight />
         </button>
         <span className="red">{err}</span>
+        <a className="text" href="/student.zip" download>Download student kit ↓</a>
       </form>
     </div>
   );

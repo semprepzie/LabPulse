@@ -232,6 +232,9 @@ def main():
     parser.add_argument("--root", type=Path, default=Path.home() / ".labpulse")
     parser.add_argument("--server")
     parser.add_argument("--code")
+    parser.add_argument(
+        "--pair", action="store_true", help="Pair with a new faculty server"
+    )
     parser.add_argument("--port", type=int, default=3100)
     parser.add_argument("--allow-install", action="store_true")
     parser.add_argument("--no-browser", action="store_true")
@@ -239,10 +242,41 @@ def main():
     root = args.root.resolve()
     initialise(root)
     path = root / "config.json"
-    if path.exists():
+    if path.exists() and not args.pair:
         config = json.loads(path.read_text())
     else:
-        address = args.server or input("Faculty URL (http://IP:3000): ").strip()
+        address = (
+            (
+                args.server
+                or input(
+                    "Faculty URL (https://your-service.onrender.com or http://LAN-IP:3000): "
+                )
+            )
+            .strip()
+            .rstrip("/")
+        )
+        from ipaddress import ip_address
+        from urllib.parse import urlsplit
+
+        url = urlsplit(address)
+        if (
+            not url.hostname
+            or url.username
+            or url.password
+            or url.path
+            or url.query
+            or url.fragment
+        ):
+            raise SystemExit(
+                "Enter just the faculty URL with no path or login details."
+            )
+        if url.scheme != "https":
+            try:
+                private = ip_address(url.hostname).is_private
+            except ValueError:
+                private = url.hostname == "localhost"
+            if url.scheme != "http" or not private:
+                raise SystemExit("Use HTTPS for hosted servers.")
         code = args.code or input("One-use pairing code: ").strip()
         uid = root / "installation"
         if not uid.exists():
@@ -250,6 +284,7 @@ def main():
         r = httpx.post(
             address.rstrip("/") + "/api/register",
             json={"code": code, "installation": uid.read_text()},
+            timeout=60,
             trust_env=False,
         )
         if not r.is_success:

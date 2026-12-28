@@ -2,6 +2,19 @@
 
 LabPulse checks whether computers can run a specific practical, separates reference failures from student exercise errors, and helps a faculty member repair a lab before class. The faculty server serves the built React app, stores evidence locally and communicates with visible student agents. Simulation works without student machines.
 
+## Deploy the faculty dashboard on Render
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/semprepzie/LabPulse)
+
+1. Open the button above or use **New → Blueprint** and select this repository's main branch. Authorise repository access if prompted. Review the paid Starter web service and 1 GB persistent disk before deploying. A free ephemeral filesystem loses device registrations and saved work on redeploy.
+2. Set **LAB_PASSWORD** in Render to a unique random secret of 16–72 bytes. Never commit it. Render uses this password on each service start. Rotate it in Environment settings and restart the service to expire active sign-ins.
+3. After the health check succeeds, open your assigned HTTPS URL. Sign in, select **Real → Device Registration**. Leave the service on one instance and one worker. SQLite lives under /var/data/labpulse. Back up the disk separately.
+4. On each student laptop, visit the same HTTPS URL and choose **Download student kit**. No faculty login is needed to download. Extract the ZIP. With Python 3.12 on PATH, run setup_student.bat once and then start_student.bat. The kit includes the compiled editor. No Node installation is needed for this kit.
+5. Enter the exact HTTPS origin shown on the registration screen, without a path or a port. Generate one code per laptop, share privately, then verify the PC ID and approve it. Only outbound HTTPS is needed on the laptop. The editor remains local. Run a lab check after approval.
+6. To move an already paired installation, revoke it on the old server first. Stop the agent and run `.venv\Scripts\python.exe -m agent.main --pair` from the extracted folder. Existing work is retained. Restarted servers require a new faculty login and new unused codes. Approved agents reconnect automatically.
+
+This hosted demo puts an internet-facing service and student data on Render. Use consenting participants, test files and aliases only. Review institutional privacy requirements, restrict access, monitor disk use and remove the service and disk when finished. Render terminates TLS. Keep HTTPS enabled. The public ZIP contains only allowlisted student files and built editor assets. Hosted mode disables interactive API documentation and uses secure faculty cookies. It is not a production security certification.
+
 ## Start on Windows
 
 Use Python 3.12 with pip, Node.js 22 LTS and npm. Ensure the commands `python` and `npm` work in a fresh terminal. Run from the repository root. Use separate copies of the source on each laptop. Never distribute the faculty runtime folder or student configuration.
@@ -58,6 +71,6 @@ Run `run_tests.bat` after faculty setup, or `.venv/bin/python -m pytest -q` and 
 
 ## Security and scope
 
-Use an isolated, trusted network with consenting users and synthetic student aliases. HTTP and ws are unencrypted. Do not publish the server publicly. Protect local accounts, browser storage, backups, tokens, and database files. Before any broader deployment add TLS/WSS and Secure cookies, stronger user identity and recovery ownership checks, managed device trust, request rate and size limits at a reverse proxy, data retention rules and a security review. One server process is supported.
+For local HTTP operation, use an isolated, trusted network with consenting users and synthetic student aliases. HTTP and ws are unencrypted. Never expose the plain HTTP LAN server directly to the internet. Protect local accounts, browser storage, backups, tokens, and database files. Before any broader deployment add TLS/WSS and Secure cookies, stronger user identity and recovery ownership checks, managed device trust, request rate and size limits at a reverse proxy, data retention rules and a security review. One server process is supported.
 
 Read [architecture](ARCHITECTURE.md), [judge walkthrough](DEMO_GUIDE.md), [status](IMPLEMENTATION_STATUS.md), [test results](TEST_RESULTS.md), [mentor explanation](MENTOR_EXPLANATION.md) and [viva questions](VIVA_QUESTIONS.md).

@@ -23,13 +23,25 @@ from simulator.virtual_lab import FAULTS, SCENARIOS, log, seat, tick
 
 from .actions import find, perform, queue, require, summary
 from .analytics import concepts, record_run
+from .download import student_bundle
 from .engine import allocate, analyse, diagnose
 from .schemas import Action, Beat, Login, Mode, Pair, Result, Student
 from .storage import Archive, Device, File, Job, Lab, home, jobs, tx
 
-app = FastAPI(title="LabPulse", version="1.0")
+hosted = os.getenv("LAB_HOSTED") == "1" or os.getenv("RENDER") == "true"
+app = FastAPI(
+    title="LabPulse", version="1.0", openapi_url=None if hosted else "/openapi.json"
+)
 password = home / "password.hash"
-if not password.exists():
+if hosted:
+    secret = os.environ.pop("LAB_PASSWORD", "")
+    if not 16 <= len(secret.strip().encode()) <= 72 or len(secret.encode()) > 72:
+        raise RuntimeError(
+            "Set LAB_PASSWORD to a strong secret of 16–72 bytes in Render."
+        )
+    hosted_hash = bcrypt.hashpw(secret.encode(), bcrypt.gensalt())
+    del secret
+elif not password.exists():
     secret = os.getenv("LAB_PASSWORD") or secrets.token_urlsafe(12)
     if not os.getenv("LAB_PASSWORD"):
         print("First login password (save now):", secret, flush=True)
@@ -57,6 +69,46 @@ def faculty(request: Request):
 admin = [Depends(faculty)]
 
 
+@app.middleware("http")
+async def protect(request: Request, call_next):
+    if (
+        hosted
+        and request.method == "POST"
+        and (
+            not request.headers.get("content-length", "").isdigit()
+            or int(request.headers["content-length"]) > 750000
+        )
+    ):
+        return Response(status_code=413)
+    response = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    return response
+
+
+@app.get("/healthz")
+def health():
+    with tx() as db:
+        ready = db.get(Lab, "real") is not None and os.path.isfile(
+            "frontend/dist/index.html"
+        )
+    return Response("ok" if ready else "unavailable", status_code=200 if ready else 503)
+
+
+@app.get("/student.zip")
+def download():
+    return Response(
+        student_bundle(),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": 'attachment; filename="LabPulse-Student.zip"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
 @app.get("/api/session")
 def session_status(request: Request):
     return {"authenticated": authenticated(request.cookies)}
@@ -70,14 +122,16 @@ def login(data: Login, response: Response, request: Request):
     attempts[ip] = [*recent, time.time()]
     require(
         len(data.password.encode()) <= 72
-        and bcrypt.checkpw(data.password.encode(), password.read_bytes()),
+        and bcrypt.checkpw(
+            data.password.encode(), hosted_hash if hosted else password.read_bytes()
+        ),
         "Incorrect password",
         401,
     )
     token = secrets.token_urlsafe(32)
     sessions[token] = time.time() + 43200
     response.set_cookie(
-        "faculty", token, httponly=True, samesite="strict", max_age=43200
+        "faculty", token, secure=hosted, httponly=True, samesite="strict", max_age=43200
     )
     attempts.pop(ip, None)
     return {"ok": True}
@@ -91,7 +145,7 @@ def logout(request: Request, response: Response):
 
 @app.post("/api/pairing", dependencies=admin)
 def pairing():
-    code = secrets.token_hex(5).upper()
+    code = secrets.token_hex(8).upper()
     codes[code] = time.time() + 300
     return {"code": code}
 

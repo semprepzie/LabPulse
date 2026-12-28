@@ -682,7 +682,12 @@ export function Pages(ctx: Context & { page: string }) {
   if (page === "Device Registration")
     return (
       <section>
-        <h2>One-use pairing code</h2>
+        <h2>Register a student laptop</h2>
+        <p>On the laptop, download and extract the student kit. Install Python 3.12, run setup_student.bat once, then start_student.bat.</p>
+        <p>Student kit · <a className="text" href="/student.zip" download>{window.location.origin}/student.zip</a></p>
+        <p>Faculty URL · <strong>{window.location.origin}</strong></p>
+        {["127.0.0.1","localhost"].includes(location.hostname)&&<p>For another laptop, replace the loopback address with your faculty laptop’s LAN IP and start with --lan.</p>}
+        <h3>One-use pairing code</h3>
         <p>Expires after 5 minutes. Approve the device after registration.</p>
         <button
           className="primary"

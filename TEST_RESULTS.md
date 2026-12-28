@@ -24,3 +24,7 @@ Early integration found lost job evidence after a database flush, a report field
 No outstanding failures in the executed final suite. These results do not establish compatibility with four physical laptops, Windows batch execution, hotspot Wi-Fi, firewalls, PDF printing, every UI branch, every package version combination or sustained real-device load. See IMPLEMENTATION_STATUS.md for feature limits.
 
 A clean npm ci followed by build, TypeScript unused-symbol checks, Ruff and git diff whitespace checks passed. npm warns that Recharts 2 is a legacy branch. Upgrade and retest chart rendering before long-term deployment.
+
+## Hosted deployment checks
+
+The production frontend build, Ruff, 27 pytest cases and local YAML parsing passed. Running python scripts/hosted_smoke.py with OpenSSL and the faculty and agent dependencies exercised the local HTTPS service, Secure cookie, public student ZIP, isolated registration, faculty approval, Basic Python reference, persistent token and heartbeat after restart. The first run timed out in teardown. The rerun exited successfully with a Uvicorn graceful-shutdown deadline message reporting zero tasks cancelled during the deliberate restart. No live Render service, external network or Windows laptop was tested.

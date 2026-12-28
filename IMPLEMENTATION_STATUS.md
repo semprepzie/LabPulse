@@ -31,3 +31,7 @@ The supplied brief replaces the original README-only baseline. This is an expo p
 ## Remaining priorities
 
 Rehearse on the actual four laptops with matching Python environments. Test the institution's network and OS restrictions. Extend exercise cases, incident history and restore ownership before using real student data. Never treat this trusted-network prototype as a public service.
+
+## Render deployment
+
+The faculty service now includes a Render Blueprint, health checks, a persistent SQLite disk, environment-based hosted login and a downloadable student kit. Student laptops pair through outbound HTTPS. They still run a visible local agent. The hosted service is designed for a supervised demonstration with aliases. A live Render rollout and physical Windows clients remain unverified.

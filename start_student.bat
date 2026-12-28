@@ -1,6 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+if not exist .venv\Scripts\python.exe call setup_student.bat
 if not exist frontend\dist\student.html call setup_student.bat
 cd /d "%~dp0"
 echo LabPulse sends system metrics and exercise reports. Ctrl+C stops the agent.
