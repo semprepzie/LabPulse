@@ -5,11 +5,14 @@ import secrets
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
+from zipfile import ZipFile
 
 import httpx
 from expo_smoke import free_port, wait
 from playwright.sync_api import expect, sync_playwright
+from websockets.sync.client import connect
 
 
 def run(root):
@@ -18,7 +21,12 @@ def run(root):
     url = f"http://127.0.0.1:{port}"
     server = subprocess.Popen(
         [os.getenv("APP_PYTHON", ".venv/bin/python"), "server.py", "--port", str(port)],
-        env={**os.environ, "LAB_HOME": str(root), "LAB_PASSWORD": password},
+        env={
+            **os.environ,
+            "LAB_POSTGRES_URL": "",
+            "LAB_HOME": str(root),
+            "LAB_PASSWORD": password,
+        },
     )
     try:
         c = httpx.Client(base_url=url, headers={"X-LabPulse": "faculty"})
@@ -40,6 +48,7 @@ def run(root):
             "java": "17.0.12",
             "Git": "2.1",
             "update.Git": "2.2",
+            "managed.Git": "Git.Git",
         }
 
         def beat(seq):
@@ -51,6 +60,8 @@ def run(root):
                         "seq": seq,
                         "caps": caps,
                         "allows_install": False,
+                        "environment": {"JAVA_HOME": "Ready"},
+                        "apps": [{"name": "VS Code", "instances": 1, "mb": 140}],
                         "metrics": {
                             "cpu": 4,
                             "ram": 22,
@@ -74,21 +85,58 @@ def run(root):
             assert (
                 d.value.path().read_bytes() == Path("LabPulse-Student.exe").read_bytes()
             )
+            page.get_by_text("Optional VS Code run reports").click()
+            with page.expect_download() as extension:
+                page.get_by_text("Download LabPulse for VS Code").click()
+            with ZipFile(extension.value.path()) as archive:
+                assert (
+                    archive.read("extension/extension.js")
+                    == Path("editor/extension.js").read_bytes()
+                )
+                assert "extension.vsixmanifest" in archive.namelist()
             page.goto(url)
             page.fill("input", password)
             page.locator("form button").click()
             page.locator(".switch").get_by_text("Real", exact=True).click()
             page.on("dialog", lambda d: d.accept())
-            page.locator("aside").get_by_text("Software Distribution").click()
+            page.locator("aside").get_by_text("Software & files").click()
             beat(1)
+            socket = connect(
+                url.replace("http", "ws") + "/device-live",
+                additional_headers=h,
+                proxy=None,
+            )
+            assert (
+                c.post(
+                    "/api/action",
+                    json={
+                        "action": "app_remove",
+                        "value": "java",
+                        "mode": "real",
+                        "confirmed": True,
+                        "ids": [pc["id"]],
+                    },
+                ).status_code
+                == 400
+            )
             page.get_by_text("Select all", exact=True).click()
             for i, (label, action, value) in enumerate(
-                [("Install", "app_install", "VS Code"), ("Update", "app_update", "Git")]
+                [
+                    ("Install", "app_install", "VS Code"),
+                    ("Update", "app_update", "Git"),
+                    ("Uninstall", "app_remove", "Git"),
+                ]
             ):
                 page.get_by_label("Windows application").select_option(value)
                 button = page.get_by_text(label + " on 1 eligible")
                 expect(button).to_be_enabled(timeout=9000)
+                start = time.monotonic()
                 button.click()
+                assert socket.recv(timeout=2) == "wake"
+                print(
+                    "Click to device notification (ms)",
+                    round(1000 * (time.monotonic() - start)),
+                )
                 wait(
                     lambda action=action: any(
                         j["kind"] == action for j in c.get("/api/state").json()["jobs"]
@@ -105,9 +153,44 @@ def run(root):
                         "detail": "Declined by test double",
                     },
                 ).raise_for_status()
+            socket.close()
+            page.locator("aside").get_by_text("Computers", exact=True).click()
+            page.locator(".pc").first.click()
+            page.get_by_text("Environment checks").last.click()
+            expect(page.get_by_text("JAVA_HOME", exact=True).last).to_be_visible()
+            for status in ["Running", "Passed", "Failed", "Review"]:
+                data = {"status": status, "name": "example.py", "source": "VS Code"}
+                if status == "Review":
+                    data.update(code="print(missing)", error="NameError: missing")
+                start = time.monotonic()
+                c.post("/api/lab-run", headers=h, json=data).raise_for_status()
+                expect(page.locator(".run-summary").last).to_contain_text(
+                    status, timeout=3000
+                )
+                print(status, "to DOM (ms)", round(1000 * (time.monotonic() - start)))
+            assert "print(missing)" not in c.get("/api/state").text
+            page.get_by_text("Review shared report").click()
+            expect(page.get_by_text("print(missing)", exact=True)).to_be_visible()
+            page.locator(".overlay button").first.click()
+            page.locator("aside").get_by_text("Practicals", exact=True).click()
+            page.locator(".context-nav").get_by_text(
+                "Coding Errors", exact=True
+            ).click()
+            page.get_by_text("Review software", exact=True).click()
+            page.get_by_label("Windows application").select_option("Git")
+            expect(page.get_by_text("Update on 1 eligible")).to_be_visible()
+            page.locator("aside").get_by_text("Computers", exact=True).click()
+            expect(page.locator(".run-summary")).to_have_count(1)
+            c.post(
+                "/api/lab-run",
+                headers=h,
+                json={"name": "", "source": "Student", "status": "Clear"},
+            ).raise_for_status()
+            expect(page.locator(".run-summary")).to_have_count(0)
+            assert c.get("/api/lab-run", params={"pc": pc["id"]}).status_code == 404
             b.close()
             print(
-                "Windows download, install/update requests and declined results passed"
+                "Windows download, run reports, install/update/uninstall requests and declined results passed"
             )
     finally:
         server.terminate()

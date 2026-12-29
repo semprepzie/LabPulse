@@ -23,9 +23,9 @@ from simulator.virtual_lab import FAULTS, SCENARIOS, log, seat, tick
 
 from .actions import find, perform, queue, require, summary
 from .analytics import concepts, record_run
-from .download import student_bundle, student_launcher
+from .download import editor_extension, student_bundle, student_launcher
 from .engine import allocate, analyse, diagnose
-from .schemas import Action, Beat, Login, Mode, Pair, Result, Student
+from .schemas import Action, Beat, LabRun, Login, Mode, Pair, Result, Student
 from .storage import Archive, Device, File, Job, Lab, home, jobs, tx
 
 hosted = os.getenv("LAB_HOSTED") == "1" or os.getenv("RENDER") == "true"
@@ -69,6 +69,12 @@ def faculty(request: Request):
 admin = [Depends(faculty)]
 
 
+# Single-worker service. Sockets only signal changes. All payloads use authenticated REST.
+viewers: set[asyncio.Event] = set()
+listeners: dict[asyncio.Event, str] = {}
+reviews: dict[str, dict] = {}
+
+
 @app.middleware("http")
 async def protect(request: Request, call_next):
     if (
@@ -81,6 +87,14 @@ async def protect(request: Request, call_next):
     ):
         return Response(status_code=413)
     response = await call_next(request)
+    if request.method == "POST" and response.status_code == 200:
+        for wake in viewers:
+            wake.set()
+        if request.url.path == "/api/action":
+            targets = getattr(request.state, "targets", None)
+            for wake, pc in listeners.items():
+                if targets is not None and (not targets or pc in targets):
+                    wake.set()
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -125,6 +139,18 @@ def windows_client():
         media_type="application/octet-stream",
         filename=name,
         headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.get("/LabPulse.vsix")
+def editor_download():
+    return Response(
+        editor_extension(),
+        media_type="application/octet-stream",
+        headers={
+            "Content-Disposition": 'attachment; filename="LabPulse.vsix"',
+            "Cache-Control": "no-store",
+        },
     )
 
 
@@ -265,6 +291,7 @@ def heartbeat(data: Beat, authorization: Auth):
             seen=now,
             caps=data.caps,
             metrics=data.metrics.model_dump(),
+            environment=data.environment,
             apps=None if data.apps is None else [app.model_dump() for app in data.apps],
             allows_install=data.allows_install,
             scanned=data.scanned,
@@ -463,7 +490,9 @@ def student(data: Student, authorization: Auth):
 
 
 @app.post("/api/action", dependencies=admin)
-def action(a: Action):
+def action(a: Action, request: Request):
+    if a.mode == "real":
+        request.state.targets = a.ids
     with tx() as db:
         obj = db.get(Lab, a.mode)
         obj.data = perform(db, obj.data, a)
@@ -490,8 +519,15 @@ def state(mode: Mode = "real"):
         for d in data["seats"]:
             if d.get("preview", {}).get("until", 0) < now or not d["online"]:
                 d.pop("preview", None)
+            report = reviews.get(d["id"]) if mode == "real" else None
+            if report and d["online"] and report["until"] > now:
+                d["labRun"] = {
+                    k: report[k]
+                    for k in ("source", "name", "status", "time", "until", "shared")
+                }
             if not d["online"]:
                 d["apps"] = None
+                d["environment"] = None
             if "checkpoint" in d:
                 d["checkpoint"] = {
                     k: v for k, v in d["checkpoint"].items() if k != "code"
@@ -561,6 +597,93 @@ def report(mode: Mode, id: int | None = None):
         return summary(db.get(Lab, mode).data)
 
 
+@app.post("/api/lab-run")
+async def lab_run(data: LabRun, authorization: Auth):
+    with tx() as db:
+        dev, _obj, d = device(db, authorization)
+        pc = dev.id
+        require(time.time() - d["seen"] < 15, "Reconnect the student app", 409)
+    if data.status == "Clear":
+        reviews.pop(pc, None)
+    else:
+        now = time.time()
+        report = {
+            **data.model_dump(),
+            "shared": bool(data.code or data.error),
+            "time": now,
+            "until": now + 600,
+        }
+        reviews[pc] = report
+
+        def expire():
+            if reviews.get(pc, {}).get("time") == now:
+                reviews.pop(pc, None)
+
+        asyncio.get_running_loop().call_later(600, expire)
+    return {"ok": True}
+
+
+@app.get("/api/lab-run", dependencies=admin)
+def review_run(pc: str):
+    with tx() as db:
+        d = find(db.get(Lab, "real").data, pc)
+        report = reviews.get(pc)
+        require(
+            report
+            and not d.get("disabled")
+            and time.time() - d["seen"] < 15
+            and report["until"] > time.time(),
+            "Report expired",
+            404,
+        )
+        return report
+
+
+@app.websocket("/device-live")
+async def device_live(ws: WebSocket):
+    auth = ws.headers.get("authorization", "")
+    if not auth.startswith("Bearer "):
+        await ws.close(code=1008)
+        return
+    with tx() as db:
+        dev = db.scalar(select(Device).where(Device.token == digest(auth[7:].encode())))
+        pc = dev.id if dev and dev.approved else None
+    if not pc:
+        await ws.close(code=1008)
+        return
+    await ws.accept()
+    wake = asyncio.Event()
+    listeners[wake] = pc
+    disconnect = asyncio.create_task(ws.receive())
+    try:
+        while True:
+            event = asyncio.create_task(wake.wait())
+            try:
+                await asyncio.wait(
+                    {disconnect, event}, timeout=12, return_when=asyncio.FIRST_COMPLETED
+                )
+            finally:
+                event.cancel()
+            if disconnect.done():
+                break
+            if not wake.is_set():
+                with tx() as db:
+                    current = db.get(Device, pc)
+                    if (
+                        not current
+                        or not current.approved
+                        or current.token != digest(auth[7:].encode())
+                    ):
+                        break
+            await ws.send_text("wake" if wake.is_set() else "ping")
+            wake.clear()
+    except (OSError, RuntimeError, WebSocketDisconnect):
+        pass
+    finally:
+        disconnect.cancel()
+        listeners.pop(wake, None)
+
+
 @app.websocket("/live")
 async def live(ws: WebSocket):
     if not authenticated(ws.cookies) or ws.headers.get("origin", "").split("://")[
@@ -569,12 +692,21 @@ async def live(ws: WebSocket):
         await ws.close(code=1008)
         return
     await ws.accept()
+    wake = asyncio.Event()
+    viewers.add(wake)
     try:
         while authenticated(ws.cookies):
+            wake.clear()
             await ws.send_json({"refresh": time.time()})
-            await asyncio.sleep(2)
+            try:
+                await asyncio.wait_for(wake.wait(), timeout=2)
+                await asyncio.sleep(0.12)
+            except TimeoutError:
+                pass
     except (OSError, RuntimeError, WebSocketDisconnect):
         pass
+    finally:
+        viewers.discard(wake)
 
 
 if os.path.isdir("frontend/dist"):

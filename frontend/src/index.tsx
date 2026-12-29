@@ -21,14 +21,14 @@ import {
 } from "lucide-react";
 import { LineChart, ResponsiveContainer, Line, Tooltip } from "recharts";
 import { api, Brand, Lab, Row, Seat, time, Badge } from "./shared";
-import { sections, tools, dash, slug } from "./nav";
-import { DeviceLive, Inventory } from "./device";
+import { workspaces, tools, dash, slug } from "./nav";
+import { DeviceLive, RunReview, Inventory } from "./device";
 import { Pages } from "./pages";
 
 export type Context = {
   lab: Lab;
   act: (op: string, data?: Row) => Promise<boolean>;
-  go: (s: string) => void;
+  go: (s: string, pc?: string) => void;
   open: (id: string) => void;
   switchMode: (s: string) => void;
   logout: () => void;
@@ -78,7 +78,6 @@ function App() {
     [mode, change] = useState(localStorage.mode || "sim"),
     [auth, login] = useState<boolean | null>(null),
     [live, online] = useState(false),
-    [expanded, expandMenu] = useState(false),
     [mini, collapse] = useState(false),
     [search, query] = useState(""),
     [pc, open] = useState(""),
@@ -89,7 +88,13 @@ function App() {
     seq = useRef(0);
   const [page, Icon] =
     tools.find((t) => slug(t[0]) === route.pathname) ?? tools[0];
-  const go = (s: string) => nav(slug(s));
+  const [workspace, pages] = workspaces.find(([, pages]) =>
+    pages.includes(page),
+  )!;
+  const go = (s: string, pc?: string) => {
+    open("");
+    nav(slug(s), { state: { pc } });
+  };
   const source = mode === "hybrid" ? "real" : mode;
   useEffect(() => {
     api("/api/session")
@@ -117,19 +122,34 @@ function App() {
     let stop = false,
       ws: WebSocket,
       t: number;
+    let fetching = false,
+      pending = false;
+    async function refresh() {
+      if (stop) return;
+      if (fetching) {
+        pending = true;
+        return;
+      }
+      fetching = true;
+      do {
+        pending = false;
+        await load();
+      } while (pending && !stop);
+      fetching = false;
+    }
     function connect() {
       ws = new WebSocket(location.origin.replace(/^http/, "ws") + "/live");
       ws.onopen = () => online(true);
-      ws.onmessage = () => load();
+      ws.onmessage = refresh;
       ws.onclose = () => {
         online(false);
         if (!stop) t = window.setTimeout(connect, 2000);
       };
     }
-    load();
+    refresh();
     connect();
     const fallback = setInterval(() => {
-      if (ws.readyState !== 1) load();
+      if (ws.readyState !== 1) refresh();
     }, 4000);
     return () => {
       stop = true;
@@ -249,57 +269,22 @@ function App() {
     <div className={mini ? "shell mini" : "shell"}>
       <aside>
         <Brand />
-        {Object.entries(
-          expanded
-            ? sections
-            : {
-                Overview: tools.filter(([t]) =>
-                  [dash, "Computer Monitoring", "Device Registration"].includes(
-                    t,
-                  ),
-                ),
-                Classroom: tools.filter(([t]) =>
-                  [
-                    "Software Distribution",
-                    "File Distribution",
-                    "Practical Validation",
-                    "Student Assistance",
-                  ].includes(t),
-                ),
-                More: tools.filter(([t]) =>
-                  [
-                    "All Tools",
-                    "Expo Demo",
-                    "Settings",
-                    "Session Reports",
-                  ].includes(t),
-                ),
-              },
-        ).map(([name, items]) => (
-          <div key={name}>
-            <label>{name}</label>
-            {items.map(([t, I]) => (
-              <Link
-                title={t}
-                key={t}
-                className={page === t ? "active" : ""}
-                to={slug(t)}
-              >
-                <I />
-                <span>{t}</span>
-              </Link>
-            ))}
-          </div>
-        ))}
-        <button
-          className="menu-toggle"
-          aria-expanded={expanded}
-          onClick={() => expandMenu(!expanded)}
-          title="Toggle full menu"
-        >
-          <Layers />
-          <span>{expanded ? "Compact menu" : "Show full menu"}</span>
-        </button>
+        {workspaces.map(([name, items]) => {
+          const [, I] = tools.find(([t]) => t === items[0])!;
+          return (
+            <Link
+              key={name}
+              title={name}
+              aria-label={name}
+              data-pages={items.join("|")}
+              to={slug(items[0])}
+              className={name === workspace ? "active" : ""}
+            >
+              <I />
+              <span>{name}</span>
+            </Link>
+          );
+        })}
       </aside>
       <main>
         <header>
@@ -339,6 +324,19 @@ function App() {
           </button>
         </header>
         <article>
+          {pages.length > 1 && (
+            <nav className="context-nav" aria-label={workspace}>
+              {pages.map((t) => (
+                <Link
+                  key={t}
+                  aria-current={page === t ? "page" : undefined}
+                  to={slug(t)}
+                >
+                  {t}
+                </Link>
+              ))}
+            </nav>
+          )}
           {mode === "hybrid" && (
             <div className="warn">
               Hybrid map · Only real computers count toward decisions, reports
@@ -454,6 +452,11 @@ function App() {
                           </div>
                           <span>{s.alias || "Unassigned"}</span>
                           {s.busy && <small>{s.busy}</small>}
+                          {s.labRun && (
+                            <small>
+                              {s.labRun.source} · {s.labRun.status}
+                            </small>
+                          )}
                           <div>
                             <Badge value={s.status} />
                             {s.run.error && <em title={s.run.error}>Error</em>}
@@ -651,7 +654,11 @@ function App() {
               </div>
             </>
           ) : (
-            <Pages key={page + mode} page={page} {...ctx} />
+            <Pages
+              key={page + mode + (route.state?.pc || "")}
+              page={page}
+              {...ctx}
+            />
           )}
         </article>
       </main>
@@ -686,7 +693,7 @@ function Trend({ seat }: { seat: Seat }) {
     </div>
   );
 }
-function Drawer({ s, ctx: { lab, open, act } }: { s: Seat; ctx: Context }) {
+function Drawer({ s, ctx: { lab, open, act, go } }: { s: Seat; ctx: Context }) {
   const check = s.checks[lab.practical];
   return (
     <div className="overlay" onClick={() => open("")}>
@@ -707,7 +714,11 @@ function Drawer({ s, ctx: { lab, open, act } }: { s: Seat; ctx: Context }) {
           {lab.titles[lab.practical]} <Badge value={s.status} />
         </h2>
         <p>
-          {s.cause} · {s.run.error || "No student error"}
+          {s.cause} ·{" "}
+          {s.run.error ||
+            (s.labRun?.status === "Failed"
+              ? "External run failed"
+              : "No exercise error")}
         </p>
         {check && (
           <>
@@ -747,6 +758,9 @@ function Drawer({ s, ctx: { lab, open, act } }: { s: Seat; ctx: Context }) {
         {lab.mode === "real" ? (
           <>
             <DeviceLive seat={s} />
+            {s.labRun && (
+              <RunReview key={s.id + s.labRun.time} seat={s} go={go} />
+            )}
             <Inventory s={s} lab={lab} act={act} />
           </>
         ) : (

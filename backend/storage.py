@@ -4,14 +4,22 @@ from contextlib import contextmanager
 from pathlib import Path
 from threading import RLock
 
-from sqlalchemy import JSON, ForeignKey, create_engine, select
+from sqlalchemy import JSON, BigInteger, ForeignKey, create_engine, select
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 from simulator.virtual_lab import base, build
 
 home = Path(os.getenv("LAB_HOME", ".runtime"))
 home.mkdir(parents=True, exist_ok=True)
-engine = create_engine("sqlite:///" + str(home / "faculty.sqlite3"))
+# Hosted deployments can keep approved device identities on a durable database.
+if os.getenv("LAB_POSTGRES_URL"):
+    url = make_url(os.environ["LAB_POSTGRES_URL"])
+    if url.get_backend_name() not in ("postgres", "postgresql"):
+        raise ValueError("LAB_POSTGRES_URL requires a PostgreSQL connection string")
+    engine = create_engine(url.set(drivername="postgresql+psycopg"), pool_pre_ping=True)
+else:
+    engine = create_engine("sqlite:///" + str(home / "faculty.sqlite3"))
 lock = RLock()
 
 
@@ -31,7 +39,7 @@ class Device(Base):
     installation: Mapped[str] = mapped_column(unique=True)
     token: Mapped[str] = mapped_column(unique=True)
     approved: Mapped[bool] = mapped_column(default=False)
-    sequence: Mapped[int] = mapped_column(default=0)
+    sequence: Mapped[int] = mapped_column(BigInteger, default=0)
 
 
 class Job(Base):

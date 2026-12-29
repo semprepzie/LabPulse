@@ -1,5 +1,21 @@
 # LabPulse test results
 
+## Current Windows GUI and faculty dashboard
+
+| Check | Observed outcome |
+| --- | --- |
+| Automated tests | 40 pytest cases passed with one Starlette deprecation warning. Ruff, Go tests, Windows amd64 vet and TypeScript/Vite production build passed. |
+| Native client | The clean Render build produced a byte-identical GUI EXE. It opened in an isolated Wine environment on Linux. The optional startup control created and then deleted the correct per-user sign-in entry in that disposable profile. Checked the code field, empty-code validation and all three tabs. The first layout stretched to 1075 pixels wide. After fixing text wrapping and spacing, the content fit in a 602 × 596 window. |
+| Local HTTPS pairing | A test copy with a temporary local certificate trust pool registered with a separate Uvicorn instance. Confirmed pending approval, PC-01, Windows telemetry, environment opt-in, rescan result and disconnect. Relaunch reused PC-01 with optional sharing off. The certificate and test credentials are outside the repository and release. |
+| VS Code | Exercised the extension command with a substitute VS Code UI, a real Node run and a real failing Python run. Verified Running, Passed, Failed, a local preview and faculty-visible details only after confirmation. Removed the report. Rejected unauthorized, cross-origin and malformed bridge requests. The full VS Code host was unavailable. |
+| Chromium Windows workflow | Downloaded the EXE and VSIX. A simulated Windows client received approved catalog requests for install, update and uninstall, then declined them. An unmanaged uninstall was rejected. Viewed environment status and reviewed a temporary report, opened the affected PC in Software Distribution and removed the report. |
+| Three-agent expo | All three agents passed the reference practical and received folders. Chromium checked all 31 pages, 30 tool links, simulated repairs, desktop controls, student exercises, hybrid isolation and fault injection. One agent logged a refused connection during server teardown after the last assertion. |
+| Local latency sample | Three browser clicks reached the simulated device socket in 207, 102 and 105 ms. Running, Passed, Failed and Review appeared in the DOM in 198, 203, 206 and 200 ms. These local samples include browser test overhead and exclude installer time, WAN latency and Render cold starts. Periodic health polling is separate. |
+| Storage | A temporary PostgreSQL instance retained the approved device token across two server processes. A new heartbeat with a 64-bit sequence succeeded. SQLite remained the default for the local three-agent demo. |
+| Live environment | The workspace proxy refused the HTTPS tunnel to labpulse.varmalabs.tech with 403. No live faculty sign-in, device access, settings changes or installations were performed. Windows 10/11 hardware, WinGet installation, sign-in launch, Defender reputation and actual Render latency remain unverified. |
+
+## Earlier baseline and regression coverage
+
 Environment: Linux x86-64, Python 3.12.14, Node 24.22.3, SQLite, local Chromium and Playwright. All real client processes shared one physical host.
 
 | Check | Observed outcome |
@@ -7,7 +23,7 @@ Environment: Linux x86-64, Python 3.12.14, Node 24.22.3, SQLite, local Chromium 
 | `.venv/bin/python -m pytest -q` | 27 passed. One Starlette deprecation warning for HTTPX TestClient integration. |
 | `cd frontend && npm run build` | TypeScript strict checks and Vite production build passed for both HTML entry points. |
 | `scripts/expo_smoke.py` | Passed against a fresh temporary database with three separately paired agent processes. All three passed Basic Python. |
-| Browser navigation | 31 sidebar routes and 30 tool cards opened the expected page. Checked horizontal overflow at 1366×768 and dashboard layout at 1920×1080. Final smoke run recorded no console or page errors. |
+| Browser navigation | 31 routes and 30 tool cards opened the expected page. Checked horizontal overflow at 1366×768 and dashboard layout at 1920×1080. Final smoke run recorded no console or page errors. |
 | Browser interaction | Forced socket closure and observed reconnection. Simulated grouped repair cleared the dependency while leaving the coding error. CSV download, student syntax error, incorrect and correct output, checkpoint, snapshot start and stop, submission and review passed. |
 | Hybrid and simulation | Three real plus ten virtual seats displayed 13 cards and counted only three ready real seats. Pause/resume, reset to 60 and all-seat low-disk injection changed the decision to insufficient capacity. |
 | Real package workflow | Three fresh agent environments independently failed NumPy and pandas checks. Faculty dispatched approved pandas installation including NumPy. All three imported both and revalidated to 50. |
@@ -49,7 +65,7 @@ Parsed render.yaml locally and checked one Free service without a disk. All 37 p
 
 The production build, Ruff and 37 pytest cases passed. Chromium downloaded the client from the student-only page, which showed no password field. Both fresh setup and TEST_FREE_RESET=1 with OLD_SERVER set to a different local server passed enrollment, approval and Basic Python validation. A local hosted test with an internal host and the supplied Render external URL verified both join routes, the embedded URL, the student prompt and the presence of all optional editor assets. Network access to the live service was blocked. Windows file association remains untested.
 
-## Native Windows branch
+## Previous Windows console build
 
 - Clean Linux cross-build via sh scripts/windows-build.sh passed. A second independent build matched byte for byte. Windows amd64 go vet, Ruff, the TypeScript/Vite production build, 40 pytest cases and five Go tests passed.
 - Go tests exercised HTTP authorization, receipt parsing, WinGet table matching, document paths and checksums, Python, SQLite, Node.js, C and C++ references on Linux, and continued heartbeat with a blocked test worker and replayed job. Native javac was unavailable on the build host. A Python unit test found a simulated JDK 17 outside PATH and a custom JAVA_HOME.

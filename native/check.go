@@ -6,8 +6,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 )
+
+var probeAttrs *syscall.SysProcAttr
 
 var needs = map[string][]string{
 	"python": {"Python", "marks.csv"}, "pandas": {"Python", "numpy", "pandas", "marks.csv"},
@@ -43,6 +46,7 @@ func check(root string, t job, paths inventory, free uint64) result {
 		ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
 		defer cancel()
 		cmd := exec.CommandContext(ctx, name, args...)
+		cmd.SysProcAttr = probeAttrs
 		cmd.Dir = dir
 		out, e := cmd.Output()
 		return strings.TrimSpace(string(out)), e == nil

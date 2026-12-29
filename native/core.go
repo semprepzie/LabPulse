@@ -79,7 +79,7 @@ func (c config) post(route string, data any, out any) error {
 			}
 			return errors.New("waiting for faculty approval")
 		case 401:
-			return errors.New("registration lost or revoked. Close and reopen with PAIR after checking with faculty")
+			return errors.New("registration lost or revoked. Disconnect and enter a new code")
 		case 409:
 			return errors.New("stale request or already paired")
 		}
@@ -175,6 +175,8 @@ func deliver(root string, files []file) (string, error) {
 var packages = map[string]string{
 	"Python": "Python.Python.3.12", "VS Code": "Microsoft.VisualStudioCode", "Git": "Git.Git",
 	"java": "EclipseAdoptium.Temurin.21.JDK", "Node.js": "OpenJS.NodeJS.LTS", "Go": "GoLang.Go",
+	"LLVM": "LLVM.LLVM", "PowerShell": "Microsoft.PowerShell", "Sublime Text": "SublimeHQ.SublimeText.4",
+	"GitHub Desktop": "GitHub.GitHubDesktop", "Postman": "Postman.Postman",
 	"CMake": "Kitware.CMake", "Rust": "Rustlang.Rustup", "Notepad++": "Notepad++.Notepad++",
 }
 

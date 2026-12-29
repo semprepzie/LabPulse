@@ -40,14 +40,32 @@ class AppUsage(Strict):
     mb: int = Field(ge=0)
 
 
+EnvironmentKey = Literal[
+    "PATH",
+    "JAVA_HOME",
+    "GOPATH",
+    "GOROOT",
+    "VIRTUAL_ENV",
+    "DOTNET_ROOT",
+    "NODE_PATH",
+    "ANDROID_HOME",
+    "RUSTUP_HOME",
+    "CARGO_HOME",
+    "PYTHONPATH",
+]
+
+
 class Beat(Strict):
+    environment: (
+        dict[EnvironmentKey, Literal["Set", "Ready", "Invalid", "Missing"]] | None
+    ) = None
     apps: list[AppUsage] | None = Field(default=None, max_length=30)
     allows_install: bool | None = None
     scanned: float = Field(default=0, ge=0)
     busy: Short = ""
     seq: int = Field(gt=0, lt=2**62)
     metrics: Metrics
-    caps: dict[Short, Short] = Field(max_length=64)
+    caps: dict[Short, Short] = Field(max_length=96)
 
 
 class Stage(Strict):
@@ -99,6 +117,7 @@ class Action(Strict):
         "bundle",
         "app_install",
         "app_update",
+        "app_remove",
         "scan",
         "deliver",
         "help",
@@ -126,3 +145,11 @@ class Action(Strict):
     requests: dict[Short, Practical] = Field(default_factory=dict, max_length=100)
     content: str = Field(default="", max_length=683000)
     confirmed: bool = False
+
+
+class LabRun(Strict):
+    source: Literal["VS Code", "Student"]
+    name: Short
+    status: Literal["Running", "Passed", "Failed", "Review", "Clear"]
+    code: str = Field(default="", max_length=32000)
+    error: str = Field(default="", max_length=16000)

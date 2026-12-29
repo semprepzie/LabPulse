@@ -15,6 +15,19 @@ export function eligible(seat: Seat, name: string) {
   return seat.caps[name] === "Missing" ? "Install" : "";
 }
 
+function matches(s: Seat, name: string, action: string, id: string) {
+  if (action !== "Uninstall") return eligible(s, name) === action;
+  return (
+    !!id &&
+    s.online &&
+    !s.disabled &&
+    !s.busy &&
+    s.caps.Client === "Windows" &&
+    s.caps.WinGet === "Installed" &&
+    s.caps["managed." + name] === id
+  );
+}
+
 export function requestApp(
   ctx: Pick<Context, "lab" | "act">,
   name: string,
@@ -22,7 +35,7 @@ export function requestApp(
   action: string,
 ) {
   const ids = seats
-    .filter((s) => eligible(s, name) === action)
+    .filter((s) => matches(s, name, action, ctx.lab.windowsApps[name]))
     .map((s) => s.id);
   const id = ctx.lab.windowsApps[name];
   if (
@@ -37,11 +50,18 @@ export function requestApp(
         "? Each laptop must approve the request. The Windows installer may require administrator approval.",
     )
   )
-    return ctx.act(action === "Update" ? "app_update" : "app_install", {
-      value: name,
-      ids,
-      confirmed: true,
-    });
+    return ctx.act(
+      action === "Uninstall"
+        ? "app_remove"
+        : action === "Update"
+          ? "app_update"
+          : "app_install",
+      {
+        value: name,
+        ids,
+        confirmed: true,
+      },
+    );
 }
 
 export function WindowsApps({ ctx, chosen }: { ctx: Context; chosen: Seat[] }) {
@@ -54,7 +74,8 @@ export function WindowsApps({ ctx, chosen }: { ctx: Context; chosen: Seat[] }) {
       <p>
         Select computers above. The Windows app asks for local approval before
         WinGet runs. Updates appear for exact package matches reported by
-        WinGet.
+        WinGet. Uninstall is available only for applications installed through
+        LabPulse.
       </p>
       <div className="row">
         <select
@@ -98,8 +119,10 @@ export function WindowsApps({ ctx, chosen }: { ctx: Context; chosen: Seat[] }) {
         </div>
       ))}
       <div className="row">
-        {["Install", "Update"].map((action) => {
-          const count = pcs.filter((s) => eligible(s, name) === action).length;
+        {["Install", "Update", "Uninstall"].map((action) => {
+          const count = pcs.filter((s) =>
+            matches(s, name, action, ctx.lab.windowsApps[name]),
+          ).length;
           return (
             <button
               key={action}
@@ -172,7 +195,7 @@ export function SendFolder({ ctx, chosen }: { ctx: Context; chosen: Seat[] }) {
       <p>
         Up to 50 TXT, CSV, PDF or JSON files, 500 KiB combined. Use simple names
         with letters, numbers, spaces, underscores or hyphens. Each laptop gets
-        a new folder inside .labpulse.
+        a new folder in its selected destination (default .labpulse).
       </p>
       <div className="row">
         {["Files", "Folder"].map((k) => (

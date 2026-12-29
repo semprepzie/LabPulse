@@ -1,5 +1,6 @@
 import { WindowsApps, SendFolder } from "./windows";
-import { Distribution, fixFor, promptInstall } from "./device";
+import { useLocation } from "react-router-dom";
+import { RunReview, Distribution, fixFor, promptInstall } from "./device";
 import { useState, useEffect } from "react";
 import { ArrowRight, Check, Play, Download, Printer } from "lucide-react";
 import {
@@ -255,8 +256,13 @@ export function Pages(ctx: Context & { page: string }) {
     seats = l.seats,
     p = l.practical;
   const [versions, show] = useState<Row[]>([]);
+  const focus = useLocation().state?.pc;
   const [ids, select] = useState<string[]>(
-      page === "Seat Allocation" ? l.reserved : [],
+      page === "Seat Allocation"
+        ? l.reserved
+        : page === "Software Distribution" && seats.some((s) => s.id === focus)
+          ? [focus]
+          : [],
     ),
     [v, value] = useState(""),
     [count, num] = useState(l.required as number),
@@ -1219,7 +1225,7 @@ export function Pages(ctx: Context & { page: string }) {
   const list = seats
     .filter((s) =>
       page === "Coding Errors"
-        ? s.run.error
+        ? s.run.error || ["Failed", "Review"].includes(s.labRun?.status)
         : help
           ? s.help || s.attempts >= l.threshold
           : true,
@@ -1256,7 +1262,22 @@ export function Pages(ctx: Context & { page: string }) {
             </button>
             <Badge value={s.status} />
           </div>
-          {help ? (
+          {page === "Coding Errors" && s.labRun && (
+            <>
+              <h3>
+                {s.labRun.source} · {s.labRun.name || "Question"}
+              </h3>
+              <p>
+                {s.labRun.status} · {time(s.labRun.time)}
+              </p>
+              <RunReview key={s.id + s.labRun.time} seat={s} go={go} />
+            </>
+          )}
+          {page === "Coding Errors" && !s.run.error ? (
+            <button onClick={() => act("check", { ids: [s.id] })}>
+              Check lab environment
+            </button>
+          ) : help ? (
             <>
               <p>
                 {s.help || "Repeated failure"} · {s.question} · {s.attempts}{" "}

@@ -1,0 +1,30 @@
+{
+  "name": "labpulse",
+  "displayName": "LabPulse Student",
+  "description": "Run a saved Python or JavaScript file locally and share its status with LabPulse Student.",
+  "publisher": "LabPulse",
+  "version": "1.0.0",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "extensionKind": [
+    "ui"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "activationEvents": [
+    "onCommand:labpulse.run"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "labpulse.run",
+        "title": "LabPulse: Run active file"
+      }
+    ]
+  }
+}

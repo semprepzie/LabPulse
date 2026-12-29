@@ -51,4 +51,9 @@ WINDOWS_APPS = {
     "CMake": "Kitware.CMake",
     "Rust": "Rustlang.Rustup",
     "Notepad++": "Notepad++.Notepad++",
+    "LLVM": "LLVM.LLVM",
+    "PowerShell": "Microsoft.PowerShell",
+    "Sublime Text": "SublimeHQ.SublimeText.4",
+    "GitHub Desktop": "GitHub.GitHubDesktop",
+    "Postman": "Postman.Postman",
 }

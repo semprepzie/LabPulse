@@ -109,3 +109,55 @@ export const sections: Record<string, Tool[]> = {
 export const tools = Object.values(sections).flat();
 export const slug = (s: string) => "/" + s.toLowerCase().replaceAll(" ", "-");
 export const dash = "Faculty Dashboard";
+
+// Each route belongs to one workspace. The first page is its landing page.
+export const workspaces = [
+  ["Dashboard", [dash, "Session Reports", "Activity History", "All Tools"]],
+  [
+    "Computers",
+    [
+      "Computer Monitoring",
+      "Computer Map",
+      "Device Registration",
+      "Seat Allocation",
+    ],
+  ],
+  [
+    "Software & files",
+    [
+      "Software Distribution",
+      "File Distribution",
+      "Environment Replication",
+      "Dependency Analysis",
+      "Environment Rollback",
+      "Approved Packages",
+    ],
+  ],
+  [
+    "Practicals",
+    [
+      "Practical Validation",
+      "Coding Errors",
+      "Fault Diagnosis",
+      "Common Incidents",
+      "Repair Planner",
+      "Output Verification",
+      "Practical Templates",
+    ],
+  ],
+  [
+    "Students",
+    [
+      "Student Assistance",
+      "Workspace Preview",
+      "Workspace Rescue",
+      "Submission Management",
+      "Teaching Insights",
+    ],
+  ],
+  [
+    "Simulation",
+    ["Virtual Laboratory", "Expo Demo", "Fault Injection", "What-if Analysis"],
+  ],
+  ["Settings", ["Settings"]],
+] as [string, string[]][];

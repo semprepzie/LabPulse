@@ -69,3 +69,36 @@ def student_launcher(server):
         for name in sorted(kit.namelist()):
             add(name, kit.read(name))
     return output.getvalue()
+
+
+def editor_extension():
+    """Serve the same small offline extension on local and hosted builds."""
+    output = BytesIO()
+    with ZipFile(output, "w", ZIP_DEFLATED) as archive:
+        archive.writestr(
+            "[Content_Types].xml",
+            """<?xml version="1.0" encoding="utf-8"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="json" ContentType="application/json"/>
+<Default Extension="js" ContentType="application/javascript"/>
+<Default Extension="vsixmanifest" ContentType="text/xml"/>
+</Types>""",
+        )
+        archive.writestr(
+            "extension.vsixmanifest",
+            """<?xml version="1.0" encoding="utf-8"?>
+<PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
+<Metadata>
+<Identity Language="en-US" Id="labpulse" Version="1.0.0" Publisher="LabPulse"/>
+<DisplayName>LabPulse Student</DisplayName>
+<Description xml:space="preserve">Share results of student-initiated runs.</Description>
+<Properties><Property Id="Microsoft.VisualStudio.Code.Engine" Value="^1.85.0"/></Properties>
+</Metadata>
+<Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation>
+<Dependencies/>
+<Assets><Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/></Assets>
+</PackageManifest>""",
+        )
+        for name in ("package.json", "extension.js"):
+            archive.write(Path("editor") / name, "extension/" + name)
+    return output.getvalue()

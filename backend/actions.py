@@ -90,7 +90,7 @@ def perform(db, lab, a):
     p = lab["practical"]
     sim = a.mode == "sim"
     targets = [find(lab, i) for i in dict.fromkeys(a.ids)]
-    if op in ("bundle", "app_install", "app_update"):
+    if op in ("bundle", "app_install", "app_update", "app_remove"):
         require(
             not sim and targets and a.confirmed, "Select real computers and confirm"
         )
@@ -127,6 +127,8 @@ def perform(db, lab, a):
                     if op == "app_install"
                     else bool(caps.get("update." + v))
                 )
+                if op == "app_remove":
+                    eligible = caps.get("managed." + v) == WINDOWS_APPS[v]
                 require(eligible, "Rescan before requesting this change")
             payload = {"package": v}
         for d in targets:

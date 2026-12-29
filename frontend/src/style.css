@@ -946,6 +946,21 @@ pre {
   font-weight: 700;
 }
 .student-download:hover { background: #075e4c; }
-.menu-toggle { background:#203451; color:#deebfc; border:0; margin:18px 0; width:100%; }
-.menu-toggle:hover:not(:disabled) { background:#345079; color:white; }
 .join-card code { display:block; margin:8px 0; background:#eef3fa; padding:8px; }
+
+.shell { --side: 204px; }
+.shell.mini { --side: 68px; }
+aside > a { margin: 6px 0; padding: 13px 11px; font-size: 14px; }
+.context-nav {
+  display: flex;
+  gap: 4px 16px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #dae1ec;
+  margin-bottom: 20px;
+}
+.context-nav a { font-weight: 550; color: #50627b; padding: 8px 0 11px; border-bottom: 3px solid transparent; font-size: 13px; }
+.context-nav a:hover, .context-nav a[aria-current] { color: #2155cd; border-color: currentColor; }
+.run-review pre { max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background:#f1f5fb; padding:12px; }
+.run-summary { overflow-wrap: anywhere; }
+@media(max-width:940px){.shell{--side:64px}.shell.mini{--side:0}aside > a{padding:12px 6px;justify-content:center}}
+@media print { .context-nav {display:none} }

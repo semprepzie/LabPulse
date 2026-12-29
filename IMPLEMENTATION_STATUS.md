@@ -42,12 +42,18 @@ The faculty service now includes a Free Render Blueprint, health checks, tempora
 
 After deploying the new faculty service, replace the old student kit on each laptop. Keep the existing user profile and pairing folder. The Windows launcher opens a small status panel and the normal desktop remains available. Faculty can use Computer Monitoring and Software Distribution to review and repair lab environments on consenting laptops. The agent performs approved actions inside the LabPulse directory. It has no remote desktop, arbitrary command execution, personal activity logging or machine-wide installer. See README.md for version checks, app sharing, the lab terminal and the optional editor.
 
-## Student download
+## Python download history
 
 The public sign-in page and /join offer a single Python application download. Device Registration provides a shareable student link. The launcher fills in the server address, asks for confirmation, prepares the client environment and reuses a matching registration. No separate ZIP transfer, extraction or Node setup is needed. Python and first-run internet access are required. Windows uses the panel and Linux/macOS use the console. Live Render and Windows file association remain unverified.
 
 The student setup page has its own build entry at /join and /join/. The faculty login links there before download. The launcher prefers the Render external URL, displays its student role and supports switching a previous installation via PAIR.
 
-## Windows student branch
+## Windows desktop and faculty dashboard
 
-This branch adds a standalone Go Windows x64 console client, a separate Windows download, approval-based WinGet requests, application discovery and update indicators, compact navigation and multi-document folder delivery. The Windows console uses the same enrollment protocol and can reuse the Python agent identity. Windows integration, installer success, deployment and latency on physical laptops remain unverified. The Python agent remains available for the editor, checkpoint recovery and isolated Python package management. There is no automatic administrator access or general remote command interface.
+The Windows x64 download is a standalone Go GUI. It reuses the saved identity and has tabs for connection, sharing a run and permissions. Students can select a delivery directory, share a redacted file from any drive and opt into opening the visible window at sign-in. Optional sharing resets each session. No administrator permission is requested on launch.
+
+Faculty navigation has seven sections and 31 routes. A device WebSocket signals queued work and the existing authenticated API retrieves it. Periodic heartbeats continue during scans. Real PCs report optional development app usage and status for 11 environment variables. The client checks tools on PATH, through vendor paths and through Windows registrations. Fourteen WinGet package IDs support locally approved requests. Uninstall requires a local installation record.
+
+The downloadable VS Code extension reports explicit Python and JavaScript runs. Students can preview a failure and decide whether to send details. Faculty review temporary reports under Coding Errors or on the device. A reference check evaluates the selected practical separately from the student's program. The Python client remains available for its exercise editor, checkpoint rescue and isolated tool bundles.
+
+Optional PostgreSQL storage preserves approved identities across server restarts. Free Render SQLite storage can reset. The project does not include remote shell access, private tab monitoring, student disk browsing, arbitrary environment collection or Defender exclusions. Physical Windows testing and live deployment verification remain open. See TEST_RESULTS.md.

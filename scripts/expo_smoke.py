@@ -40,7 +40,12 @@ def test(folder, children):
     def start(*args):
         proc = subprocess.Popen(
             [python, *args],
-            env={**os.environ, "LAB_PASSWORD": password, "LAB_HOME": str(folder)},
+            env={
+                **os.environ,
+                "LAB_POSTGRES_URL": "",
+                "LAB_PASSWORD": password,
+                "LAB_HOME": str(folder),
+            },
         )
         children.append(proc)
 
@@ -112,12 +117,22 @@ def test(folder, children):
         def click(t, name):
             t.get_by_text(name, exact=True).first.click()
 
-        def side(name):
-            p.locator("aside").get_by_text(name, exact=True).click()
+        groups = p.locator("aside a")
+        assert groups.count() == 7
+        destinations = {
+            name: i
+            for i, group in enumerate(groups.all())
+            for name in group.get_attribute("data-pages").split("|")
+        }
 
-        assert p.locator("aside a").count() <= 12
-        click(p, "Show full menu")
-        names = p.locator("aside a").all_text_contents()
+        def side(name):
+            group = groups.nth(destinations[name])
+            group.click()
+            if group.get_attribute("data-pages").split("|")[0] != name:
+                p.locator(".context-nav").get_by_text(name, exact=True).click()
+
+        names = list(destinations)
+        assert len(names) == 31
         for n in names:
             side(n)
             expect(p.locator("h1").first).to_have_text(n)

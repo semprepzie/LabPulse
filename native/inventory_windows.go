@@ -27,6 +27,14 @@ func version(path string) string {
 	}
 	return "Installed"
 }
+
+var displayPrefixes = inventory{
+	"VS Code": "microsoft visual studio code", "java": "java ", "Git": "git version ", "Python": "python ", "Node.js": "node.js",
+	"CMake": "cmake", "Go": "go programming language", "Notepad++": "notepad++", "Rust": "rustup", "Docker CLI": "docker desktop",
+	"IntelliJ IDEA": "intellij idea", "PyCharm": "pycharm", "Android Studio": "android studio", "Sublime Text": "sublime text",
+	"PowerShell": "powershell 7", "LLVM": "llvm", "Visual Studio": "visual studio ", "Postman": "postman", "GitHub Desktop": "github desktop",
+}
+
 func registered() inventory {
 	out := inventory{}
 	for _, hive := range []registry.Key{registry.CURRENT_USER, registry.LOCAL_MACHINE} {
@@ -45,8 +53,8 @@ func registered() inventory {
 				v, _, _ := entry.GetStringValue("DisplayVersion")
 				entry.Close()
 				title = strings.ToLower(title)
-				for label, pattern := range map[string]string{"VS Code": "microsoft visual studio code", "java": "java ", "Git": "git version ", "Python": "python 3.", "Node.js": "node.js", "CMake": "cmake", "Go": "go programming language", "Notepad++": "notepad++", "Rust": "rustup", "Docker CLI": "docker desktop"} {
-					if strings.HasPrefix(title, pattern) && !strings.Contains(title, "launcher") || label == "java" && (strings.Contains(title, "jdk") || strings.Contains(title, "temurin")) {
+				for label, pattern := range displayPrefixes {
+					if strings.HasPrefix(title, pattern) && !strings.Contains(title, "launcher") && !strings.Contains(title, "installer") || label == "java" && (strings.Contains(title, "jdk") || strings.Contains(title, "temurin")) {
 						if v == "" || len(v) > 64 {
 							v = "Installed"
 						}
@@ -105,6 +113,16 @@ func tools() inventory {
 		"SQLite CLI": locate("sqlite3.exe"), "PostgreSQL client": locate("psql.exe", "PostgreSQL/*/bin/psql.exe"),
 		"MySQL client": locate("mysql.exe", "MySQL/*/bin/mysql.exe"), ".NET": locate("dotnet.exe", "dotnet/dotnet.exe"),
 		"Maven": locate("mvn.cmd"), "Docker CLI": locate("docker.exe", "Docker/Docker/resources/bin/docker.exe"),
+		"IntelliJ IDEA":  locate("idea64.exe", "JetBrains/IntelliJ IDEA*/bin/idea64.exe", "Programs/IntelliJ IDEA*/bin/idea64.exe"),
+		"PyCharm":        locate("pycharm64.exe", "JetBrains/PyCharm*/bin/pycharm64.exe", "Programs/PyCharm*/bin/pycharm64.exe"),
+		"Android Studio": locate("studio64.exe", "Android/Android Studio/bin/studio64.exe"),
+		"Sublime Text":   locate("sublime_text.exe", "Sublime Text*/sublime_text.exe"),
+		"PowerShell":     locate("pwsh.exe", "PowerShell/*/pwsh.exe"),
+		"LLVM":           locate("clang.exe", "LLVM/bin/clang.exe"),
+		"Visual Studio":  locate("devenv.exe", "Microsoft Visual Studio/*/*/Common7/IDE/devenv.exe"),
+		"Postman":        locate("Postman.exe", "Postman/Postman.exe"),
+		"GitHub Desktop": locate("GitHubDesktop.exe", "GitHubDesktop/GitHubDesktop.exe"),
+		"Gradle":         locate("gradle.bat"), "pnpm": locate("pnpm.cmd"), "Yarn": locate("yarn.cmd"), "uv": locate("uv.exe"),
 		"PHP": locate("php.exe"), "Ruby": locate("ruby.exe"), "R": locate("Rscript.exe", "R/*/bin/Rscript.exe"),
 	}
 }
@@ -119,6 +137,11 @@ func winget() string {
 }
 func scan() inventory {
 	caps := registered()
+	for name, id := range packages {
+		if _, err := os.Stat("installed-" + id + ".json"); err == nil {
+			caps["managed."+name] = id
+		}
+	}
 	caps["marks.csv"] = "Missing"
 	if raw, err := os.ReadFile("marks.csv"); err == nil {
 		caps["marks.csv"] = "Mismatch"
@@ -145,7 +168,9 @@ func scan() inventory {
 		caps["Updates"] = "Unavailable"
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		output, e := exec.CommandContext(ctx, path, "list", "--upgrade-available", "--source", "winget", "--disable-interactivity").Output()
+		probe := exec.CommandContext(ctx, path, "list", "--upgrade-available", "--source", "winget", "--disable-interactivity")
+		probe.SysProcAttr = probeAttrs
+		output, e := probe.Output()
 		if e == nil {
 			caps["Updates"] = "Checked via WinGet"
 			for label, v := range upgrades(string(output)) {

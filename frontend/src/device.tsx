@@ -1,5 +1,5 @@
 import { eligible, requestApp } from "./windows";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
@@ -9,7 +9,7 @@ import {
   Wrench,
   Activity,
 } from "lucide-react";
-import { Lab, Seat, Row, time, Badge } from "./shared";
+import { Lab, Seat, Row, time, Badge, api } from "./shared";
 import type { Context } from "./index";
 
 const fixes: Record<string, string> = {
@@ -99,13 +99,43 @@ export function DeviceLive({ seat: s }: { seat: Seat }) {
           {s.apps.length ? (
             s.apps.map((app: Row) => (
               <span key={app.name}>
-                {app.name} · {app.instances}× · {app.mb} MB
+                {app.name} ·{" "}
+                {["VS Code", "Notepad++", "Sublime Text"].includes(app.name)
+                  ? "Code editor"
+                  : [
+                        "PyCharm",
+                        "Visual Studio",
+                        "Eclipse",
+                        "IntelliJ IDEA",
+                        "Android Studio",
+                      ].includes(app.name)
+                    ? "IDE"
+                    : "Development tool"}{" "}
+                · {app.instances}× · {app.mb} MB
               </span>
             ))
           ) : (
             <small>No supported apps detected</small>
           )}
         </div>
+      )}
+      {s.environment && (
+        <details>
+          <summary>Environment checks</summary>
+          <p>Optional variables can be missing on a working computer.</p>
+          {Object.entries(s.environment).map(([key, value]) => (
+            <div className="row" key={key}>
+              <strong>{key}</strong>
+              <Badge value={String(value)} />
+            </div>
+          ))}
+        </details>
+      )}
+      {s.labRun && (
+        <p className="run-summary">
+          <Badge value={s.labRun.status} /> {s.labRun.source} ·{" "}
+          {s.labRun.name || "Question"} · {time(s.labRun.time)}
+        </p>
       )}
       {s.busy && <p className="banner">Running · {s.busy}</p>}
     </div>
@@ -128,6 +158,7 @@ export function Inventory({
   ).filter(
     (k) =>
       !["OS", "arch", "Folders", "Client"].includes(k) &&
+      !k.startsWith("managed.") &&
       !k.startsWith("update.") &&
       !lab.tools?.[k],
   );
@@ -321,5 +352,66 @@ export function Distribution({
         check is reported separately from the download.
       </p>
     </section>
+  );
+}
+
+export function RunReview({ seat, go }: { seat: Seat; go: Context["go"] }) {
+  const [details, set] = useState<Row>();
+  const [expired, expire] = useState(false);
+  const report = seat.labRun;
+  useEffect(() => {
+    const timer = setTimeout(
+      () => expire(true),
+      Math.max(0, report.until * 1000 - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [report.until]);
+  if (expired) return <small>Shared report expired</small>;
+  return (
+    <div className="run-review">
+      {report.shared && (
+        <>
+          <button
+            onClick={async () => {
+              if (details) {
+                set(undefined);
+                return;
+              }
+              try {
+                const next = await api(
+                  "/api/lab-run?pc=" + encodeURIComponent(seat.id),
+                );
+                if (next.time === report.time) set(next);
+              } catch {
+                expire(true);
+              }
+            }}
+          >
+            {details ? "Close report" : "Review shared report"}
+          </button>
+          {details && (
+            <>
+              {details.error && (
+                <>
+                  <h4>Message or error</h4>
+                  <pre>{details.error}</pre>
+                </>
+              )}
+              {details.code && (
+                <>
+                  <h4>Shared source</h4>
+                  <pre>{details.code}</pre>
+                </>
+              )}
+            </>
+          )}
+        </>
+      )}
+      {(report.shared || report.status === "Failed") && (
+        <button onClick={() => go("Software Distribution", seat.id)}>
+          Review software
+        </button>
+      )}
+    </div>
   );
 }

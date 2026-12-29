@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 home = tempfile.TemporaryDirectory()
 os.environ["LAB_HOME"] = home.name
+os.environ.pop("LAB_POSTGRES_URL", None)
 os.environ["LAB_PASSWORD"] = secrets.token_urlsafe(24)
 from sqlalchemy.orm.attributes import flag_modified
 
@@ -60,9 +61,24 @@ def test_lifecycle():
             },
         )
 
+    report = {
+        "name": "test.py",
+        "source": "Student",
+        "status": "Review",
+        "code": "private source",
+    }
+    assert post("lab-run", **report).status_code == 403
     assert beat(1).status_code == 403
     assert action("approve", ids=ids).is_success
     assert beat(1).is_success
+    assert post("lab-run", **report).is_success
+    url = "/api/lab-run?pc=" + pc["id"]
+    assert TestClient(app).get(url).status_code == 401
+    assert c.get(url).json()["code"] == report["code"]
+    assert report["code"] not in c.get("/api/state").text
+    assert post("lab-run", **{**report, "code": "x" * 32001}).status_code == 422
+    assert post("lab-run", **{**report, "status": "Clear"}).is_success
+    assert c.get(url).status_code == 404
     assert beat(1).status_code == 409
     assert state()["seats"][0]["online"]
     assert action("install", value="random", confirmed=True, ids=ids).status_code == 400
@@ -181,6 +197,7 @@ def test_native_actions_are_scoped():
             ("app_install", "Git", True),
             ("app_install", "Python", False),
             ("app_update", "java", True),
+            ("app_remove", "Git", True),
             ("app_install", "arbitrary", True),
         ]:
             with pytest.raises(HTTPException):
