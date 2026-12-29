@@ -52,6 +52,7 @@ def running_apps():
 
 def inventory(root):
     caps = capabilities(root)
+    caps["Folders"] = "1"
     caps["sqlite3"] = sqlite3.sqlite_version
     try:
         with (root / "marks.csv").open("rb") as f:

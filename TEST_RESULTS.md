@@ -48,3 +48,11 @@ Parsed render.yaml locally and checked one Free service without a disk. All 37 p
 ## Student routing and server switching
 
 The production build, Ruff and 37 pytest cases passed. Chromium downloaded the client from the student-only page, which showed no password field. Both fresh setup and TEST_FREE_RESET=1 with OLD_SERVER set to a different local server passed enrollment, approval and Basic Python validation. A local hosted test with an internal host and the supplied Render external URL verified both join routes, the embedded URL, the student prompt and the presence of all optional editor assets. Network access to the live service was blocked. Windows file association remains untested.
+
+## Native Windows branch
+
+- Clean Linux cross-build via sh scripts/windows-build.sh passed. A second independent build matched byte for byte. Windows amd64 go vet, Ruff, the TypeScript/Vite production build, 40 pytest cases and five Go tests passed.
+- Go tests exercised HTTP authorization, receipt parsing, WinGet table matching, document paths and checksums, Python, SQLite, Node.js, C and C++ references on Linux, and continued heartbeat with a blocked test worker and replayed job. Native javac was unavailable on the build host. A Python unit test found a simulated JDK 17 outside PATH and a custom JAVA_HOME.
+- scripts/expo_smoke.py navigated all 31 pages and the tool cards, verified compact navigation and delivered a nested folder to three local Python agents. The optional editor, hybrid and simulation workflows passed.
+- scripts/windows_smoke.py downloaded the exact EXE in Chromium. A synthetic Windows heartbeat received correctly scoped VS Code install and Git update requests. The test double declined both. No real installer ran.
+- The Render health request encountered an environment proxy denial. The cloud browser could not load the site. No live sign-in, connected device inspection, remote task or deployment occurred. No physical Windows session, WinGet installation, upgrade, registry visibility, Windows security dialog or end-to-end latency has been verified. This unsigned build should be evaluated on an isolated Windows test PC before classroom deployment.

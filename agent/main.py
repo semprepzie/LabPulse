@@ -18,7 +18,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from catalog import STARTER, TITLES, TOOLS
 
-from .files import deliver
+from .files import deliver, deliver_folder
 from .monitor import Usage, inventory, running_apps
 from .practical import (
     capabilities,
@@ -62,7 +62,9 @@ def execute(root, task, allow_install):
         return dict(
             **report, ok=ok, detail="Verified 50" if ok else "Inspect failed stages"
         )
-    if task["kind"] == "deliver":
+    if task["kind"] == "bundle":
+        detail = deliver_folder(root, data["files"])
+    elif task["kind"] == "deliver":
         detail = deliver(root, data)
     elif task["kind"] == "restore":
         detail = deliver(root, data, True)

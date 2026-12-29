@@ -9,9 +9,17 @@ LabPulse checks whether computers can run a specific practical, separates refere
 1. Open the button above or use **New → Blueprint** and select this repository's main branch. Authorise repository access if prompted. Confirm one **Free** web service with no disk or database add-ons. Starter is a paid plan.
 2. Set **LAB_PASSWORD** in Render to a unique random secret of 16–72 bytes. Never commit it. Render uses this password on each service start. Rotate it in Environment settings and restart the service to expire active sign-ins.
 3. After the health check succeeds, open your assigned HTTPS URL. Sign in, select **Real → Device Registration**. Leave the service on one instance and one worker. The free demo stores SQLite in temporary storage at /tmp/labpulse. Export reports before ending a demo.
-4. Under **Real → Device Registration**, click **Copy student link**. On each student laptop open the resulting `https://YOUR-SERVICE.onrender.com/join` in a browser. No faculty login is needed. Install Python 3.12 with the Python launcher and Tcl/Tk if missing. Click **Download LabPulse Student**. Open `LabPulse-Student.pyz` directly. If Windows asks for a program, open a terminal in Downloads and run `py -3.12 LabPulse-Student.pyz`. Linux and macOS use `python3 LabPulse-Student.pyz`.
-5. Verify the displayed server address, type **y** and press Enter. First launch needs internet access to PyPI. The launcher prepares the client under `~/.labpulse/client`. When prompted for a code, generate a separate five-minute code on the faculty screen, share privately, enter it on the student laptop and approve the matching PC. Minimize the Windows panel. On Linux or macOS keep the console open. Reopen the same file to reconnect. For upgrades, stop the old agent and download a fresh launcher. Manual setup remains available at `/student.zip`.
-6. To move an already paired installation, revoke it on the old server first. Stop the agent, download the new server’s launcher from /join, confirm the displayed destination and type PAIR. Enter a new pairing code. Existing work is retained. Restarted servers require a new faculty login and new unused codes. Agents reconnect automatically while the database survives.
+4. In **Real → Device Registration**, click **Copy student link**. Open the shared HTTPS address ending in `/join` on a Windows 10/11 x64 laptop. Click **Download for Windows**. No Python, Go, Node or .NET runtime is required for this client.
+5. Stop the old agent and open `LabPulse-Student.exe` under the same user account. This is an unsigned development build. Follow institutional policies for approved software. Verify the address. Enter Y to connect or PAIR to replace a lost or old registration. The default address is `https://labpulse-faculty.onrender.com`. For another deployment type its own HTTPS origin without /join. Generate a different five-minute code for each new registration. Enter it on the laptop, then approve the matching PC in the dashboard. Never enter the faculty password on a student PC.
+6. Choose whether to share running lab app counts and memory. Minimize the console to work normally. Close it to disconnect. Keep the EXE for subsequent sessions. The client reuses a matching registration under `%USERPROFILE%\.labpulse`. When changing servers, revoke the old registration separately.
+
+**Existing Render service** · Before switching to the windows-student branch, export reports and plan a new pairing session. The build command in Render must match render.yaml, including the Windows build. A manual service can use this command from the repository root.
+
+```sh
+sh scripts/windows-build.sh && pip install -r backend/requirements.txt && cd frontend && npm ci --include=dev && npm run build
+```
+
+The build downloads a checksum-pinned Go toolchain for Linux x64 and cross-compiles the Windows EXE. A local Windows developer with Go installed can run `cd native` then `go build -trimpath -ldflags="-s -w" -o ..\LabPulse-Student.exe .`. If the binary is absent the join page offers the Python client. Linux and macOS clients use `python3 LabPulse-Student.pyz`. Local HTTP LAN operation and optional student exercises continue to use the Python client.
 
 **Free plan limits.** Render can spin down idle services. Startup may take a minute. Spin-down, restart or redeploy can erase registrations, submissions and reports. If the device list resets, reopen the latest launcher, type **PAIR** instead of **y**, enter a new code and get approval again. The laptop keeps its local workspace.
 
@@ -19,7 +27,14 @@ For an existing paid service, back up its data before changing plans. Create a s
 
 This hosted demo puts an internet-facing service and student data on Render. Use consenting participants, test files and aliases only. Review institutional privacy requirements, restrict access, monitor disk use and remove the service when finished. Render terminates TLS. Keep HTTPS enabled. The public ZIP contains only allowlisted student files and built editor assets. Hosted mode disables interactive API documentation and uses secure faculty cookies. It is not a production security certification.
 
-## Start on Windows
+## Windows computer management
+
+- Use **Real → Computer Monitoring → Manage software → Show all**. Discovery checks executable metadata, PATH, JAVA_HOME, common vendor directories and Windows uninstall registrations. A registered tool may be inaccessible to a terminal. A Java runtime alone does not include javac. Missing means undetected. The active practical check tests the actual executable independently.
+- **Software Distribution** offers WinGet requests for Python 3.12, VS Code, Git, Temurin JDK 21, Node LTS, Go, CMake, Rustup and Notepad++. Select all or individual PCs, check updates and review the target count. Each student must approve each interactive installer. Existing software is detected independently of catalog versions. Only exact package IDs reported by WinGet get an Update button. Other versions, vendors and tools may need manual updates. Missing WinGet, unavailable sources or truncated IDs can prevent detection. Review Job history and rescan after installation. Restart the console if PATH changed.
+- **File Distribution** supports multi-file and folder selection. Use Select all to include all eligible connected laptops. Send up to 50 classroom documents totaling 500 KiB. Use simple directory names and lowercase .txt, .csv, .json or .pdf extensions. Verified files land in a new delivery folder under the student’s .labpulse directory. Empty directories are omitted. Never open documents from an untrusted source.
+- The native client runs fixed practical checks against local tools. Python is needed only for the Python-based exercises. For the editor, rescue, Python package environments and isolated bundles use the Python client. Never run two clients with one identity.
+
+## Start on Windows with the Python client
 
 Use Python 3.12 with pip, Node.js 22 LTS and npm. Ensure the commands `python` and `npm` work in a fresh terminal. Run from the repository root. Use separate copies of the source on each laptop. Never distribute the faculty runtime folder or student configuration.
 
@@ -49,7 +64,7 @@ For trusted LAN operation add `--lan`. The default bind address is loopback. To 
 
 Opt into approved installations with `--allow-install`. For a three-process rehearsal use separate roots and ports, for example `--root .runtime/seat1 --port 3101`, then seat2/3102 and seat3/3103. These processes share the host's physical resources. Avoid running multiple copies against one root.
 
-## Desktop management
+## Python client management
 
 Already registered? Stop the old client and download the latest launcher from **/join**. Keep the same Windows user and existing `%USERPROFILE%\.labpulse` folder. There is no need to pair again with the same service. Running the old ZIP still opens the old editor.
 

@@ -133,3 +133,63 @@ def test_lifecycle():
     assert state()["name"] == "Next group" and "checkpoint" not in state()["seats"][0]
     assert action("remove", ids=ids, confirmed=True).is_success
     assert beat(6).status_code == 401
+
+
+def test_native_actions_are_scoped():
+    from unittest.mock import patch
+
+    import pytest
+    from fastapi import HTTPException
+
+    from backend.actions import perform
+    from backend.schemas import Action
+    from simulator.virtual_lab import base, seat
+
+    lab = base()
+    d = seat("PC-02")
+    d.update(
+        seen=time.time(),
+        disabled=False,
+        caps={
+            "Client": "Windows",
+            "WinGet": "Installed",
+            "Python": "Missing",
+            "Git": "2.0",
+            "update.Git": "2.5",
+            "java": "17",
+            "Folders": "1",
+        },
+    )
+    lab["seats"] = [d]
+
+    def act(op, v, confirmed=True, files=None):
+        return perform(
+            None,
+            lab,
+            Action(
+                action=op,
+                value=v,
+                mode="real",
+                ids=["PC-02"],
+                confirmed=confirmed,
+                files=files or [],
+            ),
+        )
+
+    with patch("backend.actions.queue") as queue:
+        for op, v, c in [
+            ("app_install", "Git", True),
+            ("app_install", "Python", False),
+            ("app_update", "java", True),
+            ("app_install", "arbitrary", True),
+        ]:
+            with pytest.raises(HTTPException):
+                act(op, v, c)
+        with pytest.raises(HTTPException):
+            act("bundle", "", files=[{"name": "../a.txt", "content": "SGk="}])
+        assert queue.call_count == 0
+        act("app_install", "Python")
+        act("app_update", "Git")
+        act("bundle", "", files=[{"name": "Lab/a.txt", "content": "SGk="}])
+        assert queue.call_count == 3
+        assert "hash" in queue.call_args.args[-1]["files"][0]

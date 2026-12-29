@@ -4,8 +4,8 @@ import time
 
 from fastapi import HTTPException
 
-from agent.files import valid
-from catalog import DATA, PACKAGES, TITLES, TOOLS, digest
+from agent.files import unpack_files, valid
+from catalog import DATA, PACKAGES, TITLES, TOOLS, WINDOWS_APPS, digest
 from simulator.virtual_lab import (
     FAULTS,
     base,
@@ -34,10 +34,9 @@ def find(lab, pc):
 
 
 def queue(db, d, kind, p, payload):
-    for j in jobs(db):
+    for j in jobs(db, d["id"]):
         if (
-            j.pc == d["id"]
-            and j.expires > time.time()
+            j.expires > time.time()
             and j.kind == kind
             and j.practical == p
             and j.payload == payload
@@ -91,6 +90,49 @@ def perform(db, lab, a):
     p = lab["practical"]
     sim = a.mode == "sim"
     targets = [find(lab, i) for i in dict.fromkeys(a.ids)]
+    if op in ("bundle", "app_install", "app_update"):
+        require(
+            not sim and targets and a.confirmed, "Select real computers and confirm"
+        )
+        for d in targets:
+            require(
+                not d.get("disabled") and time.time() - d["seen"] < 15,
+                "Select approved online laptops",
+            )
+        if op == "bundle":
+            require(
+                all(d["caps"].get("Folders") == "1" for d in targets),
+                "Update the student client for folders",
+            )
+            items = [f.model_dump() for f in a.files]
+            try:
+                for item, (_, data) in zip(
+                    items, unpack_files(items, verify=False), strict=True
+                ):
+                    item["hash"] = digest(data)
+            except ValueError as exc:
+                raise HTTPException(400, str(exc)) from exc
+            payload = {"files": items}
+        else:
+            require(v in WINDOWS_APPS, "Unknown Windows application")
+            for d in targets:
+                caps = d["caps"]
+                require(
+                    caps.get("Client") == "Windows"
+                    and caps.get("WinGet") == "Installed",
+                    "Windows client with WinGet required",
+                )
+                eligible = (
+                    caps.get(v) == "Missing"
+                    if op == "app_install"
+                    else bool(caps.get("update." + v))
+                )
+                require(eligible, "Rescan before requesting this change")
+            payload = {"package": v}
+        for d in targets:
+            queue(db, d, op, p, payload)
+        log(lab, op, ", ".join(a.ids), v)
+        return lab
     if op in (
         "remove",
         "install",

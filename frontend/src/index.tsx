@@ -65,7 +65,9 @@ function Login({ done }: { done: () => void }) {
           Open control centre <ArrowRight />
         </button>
         <span className="red">{err}</span>
-        <a className="student-download" href="/join">Student setup instructions &amp; download →</a>
+        <a className="student-download" href="/join">
+          Student setup instructions &amp; download →
+        </a>
       </form>
     </div>
   );
@@ -76,6 +78,7 @@ function App() {
     [mode, change] = useState(localStorage.mode || "sim"),
     [auth, login] = useState<boolean | null>(null),
     [live, online] = useState(false),
+    [expanded, expandMenu] = useState(false),
     [mini, collapse] = useState(false),
     [search, query] = useState(""),
     [pc, open] = useState(""),
@@ -246,7 +249,33 @@ function App() {
     <div className={mini ? "shell mini" : "shell"}>
       <aside>
         <Brand />
-        {Object.entries(sections).map(([name, items]) => (
+        {Object.entries(
+          expanded
+            ? sections
+            : {
+                Overview: tools.filter(([t]) =>
+                  [dash, "Computer Monitoring", "Device Registration"].includes(
+                    t,
+                  ),
+                ),
+                Classroom: tools.filter(([t]) =>
+                  [
+                    "Software Distribution",
+                    "File Distribution",
+                    "Practical Validation",
+                    "Student Assistance",
+                  ].includes(t),
+                ),
+                More: tools.filter(([t]) =>
+                  [
+                    "All Tools",
+                    "Expo Demo",
+                    "Settings",
+                    "Session Reports",
+                  ].includes(t),
+                ),
+              },
+        ).map(([name, items]) => (
           <div key={name}>
             <label>{name}</label>
             {items.map(([t, I]) => (
@@ -262,6 +291,15 @@ function App() {
             ))}
           </div>
         ))}
+        <button
+          className="menu-toggle"
+          aria-expanded={expanded}
+          onClick={() => expandMenu(!expanded)}
+          title="Toggle full menu"
+        >
+          <Layers />
+          <span>{expanded ? "Compact menu" : "Show full menu"}</span>
+        </button>
       </aside>
       <main>
         <header>
@@ -583,19 +621,35 @@ function App() {
               </div>
             </>
           ) : page === "All Tools" ? (
-            <div className="tools">
-              {tools
-                .filter((t) => t[0] !== page)
-                .map(([t, I, d]) => (
-                  <button key={t} onClick={() => go(t)}>
-                    <span className="square blue">
-                      <I />
-                    </span>
-                    <b>{t}</b>
-                    <small>{d}</small>
-                  </button>
-                ))}
-            </div>
+            <>
+              <section>
+                <input
+                  type="search"
+                  placeholder="Find a tool"
+                  value={search}
+                  onChange={(e) => query(e.target.value)}
+                />
+              </section>
+              <div className="tools">
+                {tools
+                  .filter(
+                    ([name, , desc]) =>
+                      name !== page &&
+                      (name + " " + desc)
+                        .toLowerCase()
+                        .includes(search.toLowerCase()),
+                  )
+                  .map(([t, I, d]) => (
+                    <button key={t} onClick={() => go(t)}>
+                      <span className="square blue">
+                        <I />
+                      </span>
+                      <b>{t}</b>
+                      <small>{d}</small>
+                    </button>
+                  ))}
+              </div>
+            </>
           ) : (
             <Pages key={page + mode} page={page} {...ctx} />
           )}

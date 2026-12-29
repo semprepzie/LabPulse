@@ -43,8 +43,9 @@ def test(root):
             assert not page.locator('input[type="password"]').count()
             assert page.url == url + "/join"
             assert page.evaluate("document.body.scrollWidth <= innerWidth")
+            page.get_by_text("Python client and manual setup").click()
             with page.expect_download() as download:
-                page.get_by_text("Download LabPulse Student").click()
+                page.get_by_text("Download Python client").click()
             file = root / download.value.suggested_filename
             download.value.save_as(file)
             browser.close()

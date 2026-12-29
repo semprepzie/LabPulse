@@ -1,3 +1,4 @@
+import { WindowsApps, SendFolder } from "./windows";
 import { Distribution, fixFor, promptInstall } from "./device";
 import { useState, useEffect } from "react";
 import { ArrowRight, Check, Play, Download, Printer } from "lucide-react";
@@ -423,6 +424,11 @@ export function Pages(ctx: Context & { page: string }) {
       >
         Repair & revalidate
       </button>
+    ) : seats.some((s) => list.includes(s.id) && s.caps.Client === "Windows") &&
+      k !== "marks.csv" ? (
+      <button onClick={() => go("Software Distribution")}>
+        Review software
+      </button>
     ) : fixFor(l, k) && !(k in l.packages) ? (
       <button onClick={() => promptInstall(ctx, list, fixFor(l, k)!)}>
         Preview tool repair
@@ -684,18 +690,27 @@ export function Pages(ctx: Context & { page: string }) {
         <h2>Register a student laptop</h2>
         <p>
           Share this student link. Open it on the laptop and download the
-          launcher. Once setup finishes, generate a code and approve the matching PC.
+          launcher. Once setup finishes, generate a code and approve the
+          matching PC.
         </p>
         <p>
-          <a className="text" href="/join" target="_blank" rel="noreferrer">{window.location.origin}/join</a>
-          <button onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(window.location.origin + "/join");
-              msg("Student link copied");
-            } catch {
-              msg("Select and copy the student link above.");
-            }
-          }}>Copy student link</button>
+          <a className="text" href="/join" target="_blank" rel="noreferrer">
+            {window.location.origin}/join
+          </a>
+          <button
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(
+                  window.location.origin + "/join",
+                );
+                msg("Student link copied");
+              } catch {
+                msg("Select and copy the student link above.");
+              }
+            }}
+          >
+            Copy student link
+          </button>
         </p>
         {["127.0.0.1", "localhost"].includes(location.hostname) && (
           <p>
@@ -813,7 +828,14 @@ export function Pages(ctx: Context & { page: string }) {
     return (
       <>
         {targets}
-        <Distribution ctx={ctx} chosen={chosen} />
+        <WindowsApps ctx={ctx} chosen={chosen} />
+        {(!chosen.length ||
+          chosen.some((s) => s.caps.Client !== "Windows")) && (
+          <Distribution
+            ctx={ctx}
+            chosen={chosen.filter((s) => s.caps.Client !== "Windows")}
+          />
+        )}
         {notice && <p>{notice}</p>}
         {jobs}
       </>
@@ -895,6 +917,7 @@ export function Pages(ctx: Context & { page: string }) {
     return (
       <>
         {targets}
+        {!sim && <SendFolder ctx={ctx} chosen={chosen} />}
         <section>
           <h2>Send a dataset or instructions</h2>
           <p>

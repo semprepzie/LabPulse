@@ -39,16 +39,49 @@ def binaries(directory, name):
     return {"C compiler": [zig, "cc"], "C++ compiler": [zig, "c++"]}
 
 
+def java_command(name):
+    exe = name + (".exe" if WIN else "")
+    home = os.environ.get("JAVA_HOME")
+    if home and (Path(home) / "bin" / exe).is_file():
+        return str(Path(home) / "bin" / exe)
+    found = shutil.which(name)
+    if found:
+        return found
+    if WIN:
+        for env in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA", "USERPROFILE"):
+            base = os.environ.get(env)
+            if not base:
+                continue
+            for vendor in (
+                "Java",
+                "Eclipse Adoptium",
+                "Microsoft",
+                "Amazon Corretto",
+                "BellSoft",
+                "Zulu",
+                ".jdks",
+                "Programs/Eclipse Adoptium",
+            ):
+                for candidate in sorted(
+                    (Path(base) / vendor).glob("*/bin/" + exe), reverse=True
+                ):
+                    if candidate.is_file():
+                        return str(candidate)
+    return None
+
+
 def commands(root):
+    runtime = java_command("java") or "java"
+    compiler = java_command("javac")
     javac = (
-        ["javac"]
-        if shutil.which("javac")
-        else ["java", "-m", "jdk.compiler/com.sun.tools.javac.Main"]
+        [compiler]
+        if compiler
+        else [runtime, "-m", "jdk.compiler/com.sun.tools.javac.Main"]
     )
     result = {
         "C compiler": ["gcc"],
         "C++ compiler": ["g++"],
-        "java": ["java"],
+        "java": [runtime],
         "javac": javac,
         "Node.js": ["node"],
         "npm": ["npm"],
@@ -72,6 +105,22 @@ def commands(root):
         for label in ("npm", "Maven", "VS Code"):
             command = result[label][0]
             result[label] = [shutil.which(command) or command]
+        for label, rel in {
+            "VS Code": "Microsoft VS Code/bin/code.cmd",
+            "Git": "Git/cmd/git.exe",
+            "Node.js": "nodejs/node.exe",
+            "npm": "nodejs/npm.cmd",
+            "CMake": "CMake/bin/cmake.exe",
+            "Go": "Go/bin/go.exe",
+            ".NET": "dotnet/dotnet.exe",
+        }.items():
+            if shutil.which(result[label][0]):
+                continue
+            for env, prefix in (("ProgramFiles", ""), ("LOCALAPPDATA", "Programs")):
+                base = os.getenv(env)
+                if base and (path := Path(base) / prefix / rel).is_file():
+                    result[label] = [str(path)]
+                    break
     for name in TOOLS:
         path = managed(root, name)
         if path:

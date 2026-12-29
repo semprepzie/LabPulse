@@ -124,3 +124,42 @@ def test_windows_system_cmd_versions(monkeypatch, tmp_path):
     assert probes["npm"] == ["npm.cmd"]
     assert probes["VS Code"] == ["code.cmd"]
     assert probes["Maven"] == ["mvn.cmd"]
+
+
+def test_detect_unpinned_java_outside_path(monkeypatch, tmp_path):
+    monkeypatch.setattr(toolchains, "WIN", True)
+    monkeypatch.delenv("JAVA_HOME", raising=False)
+    monkeypatch.setenv("ProgramFiles", str(tmp_path))
+    monkeypatch.setattr(toolchains.shutil, "which", lambda _: None)
+    java = tmp_path / "Eclipse Adoptium/jdk-17.0.12/bin/java.exe"
+    java.parent.mkdir(parents=True)
+    java.touch()
+    assert toolchains.commands(tmp_path)["java"] == [str(java)]
+    compiler = tmp_path / "custom/bin/javac.exe"
+    compiler.parent.mkdir(parents=True)
+    compiler.touch()
+    monkeypatch.setenv("JAVA_HOME", str(tmp_path / "custom"))
+    assert toolchains.commands(tmp_path)["javac"] == [str(compiler)]
+
+
+def test_checked_folders(tmp_path):
+    from agent.files import deliver_folder
+    from catalog import digest
+
+    item = {"name": "Lesson 1/notes.txt", "content": "SGk=", "hash": digest(b"Hi")}
+    deliver_folder(tmp_path, [item])
+    assert next(tmp_path.glob("delivery-*/Lesson 1/notes.txt")).read_bytes() == b"Hi"
+    for bad in [
+        "../notes.txt",
+        "Lab/CON.txt",
+        "Lab/x.exe",
+        "Lab/a.b.txt",
+        "A\\b.txt",
+        "LPT1/lab.csv",
+    ]:
+        with pytest.raises(ValueError):
+            deliver_folder(tmp_path, [dict(item, name=bad)])
+    with pytest.raises(ValueError):
+        deliver_folder(tmp_path, [item, item])
+    with pytest.raises(ValueError):
+        deliver_folder(tmp_path, [dict(item, hash="bad")])

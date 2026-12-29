@@ -47,3 +47,7 @@ After deploying the new faculty service, replace the old student kit on each lap
 The public sign-in page and /join offer a single Python application download. Device Registration provides a shareable student link. The launcher fills in the server address, asks for confirmation, prepares the client environment and reuses a matching registration. No separate ZIP transfer, extraction or Node setup is needed. Python and first-run internet access are required. Windows uses the panel and Linux/macOS use the console. Live Render and Windows file association remain unverified.
 
 The student setup page has its own build entry at /join and /join/. The faculty login links there before download. The launcher prefers the Render external URL, displays its student role and supports switching a previous installation via PAIR.
+
+## Windows student branch
+
+This branch adds a standalone Go Windows x64 console client, a separate Windows download, approval-based WinGet requests, application discovery and update indicators, compact navigation and multi-document folder delivery. The Windows console uses the same enrollment protocol and can reuse the Python agent identity. Windows integration, installer success, deployment and latency on physical laptops remain unverified. The Python agent remains available for the editor, checkpoint recovery and isolated Python package management. There is no automatic administrator access or general remote command interface.

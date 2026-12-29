@@ -81,7 +81,13 @@ class Student(Strict):
     run: Run | None = None
 
 
+class Attachment(Strict):
+    name: str = Field(min_length=1, max_length=160)
+    content: str = Field(max_length=683000)
+
+
 class Action(Strict):
+    files: list[Attachment] = Field(default_factory=list, max_length=50)
     mode: Mode
     action: Literal[
         "approve",
@@ -90,6 +96,9 @@ class Action(Strict):
         "check",
         "install",
         "reinstall",
+        "bundle",
+        "app_install",
+        "app_update",
         "scan",
         "deliver",
         "help",
