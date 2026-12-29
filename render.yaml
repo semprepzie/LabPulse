@@ -3,7 +3,7 @@ services:
     name: labpulse-faculty
     runtime: python
     plan: free
-    buildCommand: pip install -r backend/requirements.txt && cd frontend && npm ci --include=dev && npm run build
+    buildCommand: sh scripts/windows-build.sh && pip install -r backend/requirements.txt && cd frontend && npm ci --include=dev && npm run build
     startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT --workers 1 --no-access-log
     healthCheckPath: /healthz
     envVars:

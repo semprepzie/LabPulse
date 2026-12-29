@@ -79,7 +79,8 @@ with tx() as db:
         )
 
 
-def jobs(db):
-    return db.scalars(
-        select(Job).where(Job.state.in_(["Running", "Queued"])).order_by(Job.created)
-    ).all()
+def jobs(db, pc=None):
+    query = select(Job).where(Job.state.in_(["Running", "Queued"]))
+    if pc is not None:
+        query = query.where(Job.pc == pc)
+    return db.scalars(query.order_by(Job.created)).all()

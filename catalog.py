@@ -40,3 +40,15 @@ TOOL_LABELS = {
 }
 TITLES.update({"javascript": "JavaScript · Node.js", "cpp": "C++ Programming"})
 NEEDS.update({"javascript": ["Node.js", "npm"], "cpp": ["C++ compiler"]})
+
+WINDOWS_APPS = {
+    "Python": "Python.Python.3.12",
+    "VS Code": "Microsoft.VisualStudioCode",
+    "Git": "Git.Git",
+    "java": "EclipseAdoptium.Temurin.21.JDK",
+    "Node.js": "OpenJS.NodeJS.LTS",
+    "Go": "GoLang.Go",
+    "CMake": "Kitware.CMake",
+    "Rust": "Rustlang.Rustup",
+    "Notepad++": "Notepad++.Notepad++",
+}

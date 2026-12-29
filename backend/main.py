@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, select
 from sqlalchemy.orm.attributes import flag_modified
 
-from catalog import NEEDS, PACKAGES, TITLES, TOOL_LABELS, TOOLS, digest
+from catalog import NEEDS, PACKAGES, TITLES, TOOL_LABELS, TOOLS, WINDOWS_APPS, digest
 from simulator.virtual_lab import FAULTS, SCENARIOS, log, seat, tick
 
 from .actions import find, perform, queue, require, summary
@@ -94,7 +94,14 @@ def health():
         ready = db.get(Lab, "real") is not None and os.path.isfile(
             "frontend/dist/index.html"
         )
-    return Response("ok" if ready else "unavailable", status_code=200 if ready else 503)
+    return Response(
+        "ok" if ready else "unavailable",
+        status_code=200 if ready else 503,
+        headers={
+            "X-LabPulse-Revision": os.getenv("RENDER_GIT_COMMIT", "local")[:12],
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @app.get("/join/")
@@ -107,10 +114,26 @@ def join():
     )
 
 
+@app.api_route("/LabPulse-Student.exe", methods=["GET", "HEAD"])
+def windows_client():
+    from fastapi.responses import FileResponse
+
+    name = "LabPulse-Student.exe"
+    require(os.path.isfile(name), "Windows build unavailable", 404)
+    return FileResponse(
+        name,
+        media_type="application/octet-stream",
+        filename=name,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 @app.get("/LabPulse-Student.pyz")
 def launcher(request: Request):
     server = str(request.base_url).rstrip("/")
-    if hosted:
+    if request.url.hostname == "labpulse.varmalabs.tech":
+        server = "https://labpulse.varmalabs.tech"
+    elif hosted:
         server = (
             os.getenv("RENDER_EXTERNAL_URL")
             or str(request.base_url.replace(scheme="https"))
@@ -249,9 +272,7 @@ def heartbeat(data: Beat, authorization: Auth):
         )
         d["history"] = (d["history"] + [d["metrics"]])[-20:]
         task = None
-        for j in jobs(db):
-            if j.pc != dev.id:
-                continue
+        for j in jobs(db, dev.id):
             if j.expires < now:
                 j.state = "Expired"
                 continue
@@ -333,7 +354,9 @@ def result(data: Result, authorization: Auth):
                 "ms": data.ms,
                 "time": time.time(),
             }
-        if job.kind == "deliver":
+        if job.kind in ("deliver", "bundle"):
+            if job.kind == "bundle":
+                job.payload = {"count": len(job.payload.get("files", []))}
             d["delivery"] = data.detail
         if job.kind == "restore" and data.ok:
             require(
@@ -501,6 +524,7 @@ def state(mode: Mode = "real"):
             needs=NEEDS,
             packages=PACKAGES,
             tools=TOOLS,
+            windowsApps=WINDOWS_APPS,
             toolLabels=TOOL_LABELS,
             scenarios=SCENARIOS,
             faultOptions=FAULTS,

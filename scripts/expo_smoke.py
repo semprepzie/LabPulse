@@ -115,6 +115,8 @@ def test(folder, children):
         def side(name):
             p.locator("aside").get_by_text(name, exact=True).click()
 
+        assert p.locator("aside a").count() <= 12
+        click(p, "Show full menu")
         names = p.locator("aside a").all_text_contents()
         for n in names:
             side(n)
@@ -159,6 +161,28 @@ def test(folder, children):
             )
         )
         drawer.locator("button").first.click()
+        side("File Distribution")
+        click(p, "Select all")
+        folder = folder.resolve()
+        docs = folder / "Lesson 1"
+        docs.mkdir(exist_ok=True)
+        (docs / "guide.txt").write_text("read me")
+        p.get_by_label("Folder", exact=True).set_input_files(str(docs))
+        click(p, "Send to eligible laptops")
+        wait(
+            lambda: (
+                len(
+                    [
+                        j
+                        for j in state()["jobs"]
+                        if j["kind"] == "bundle" and j["state"] == "Passed"
+                    ]
+                )
+                == 3
+            )
+        )
+        assert len(list(folder.rglob("delivery-*/Lesson 1/guide.txt"))) == 3
+        print("Folder received on three devices", flush=True)
         side("Software Distribution")
         click(p, "PC-03")
         expect(p.get_by_text("Install / update")).to_be_disabled()

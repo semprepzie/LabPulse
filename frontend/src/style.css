@@ -946,3 +946,6 @@ pre {
   font-weight: 700;
 }
 .student-download:hover { background: #075e4c; }
+.menu-toggle { background:#203451; color:#deebfc; border:0; margin:18px 0; width:100%; }
+.menu-toggle:hover:not(:disabled) { background:#345079; color:white; }
+.join-card code { display:block; margin:8px 0; background:#eef3fa; padding:8px; }

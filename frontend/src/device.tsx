@@ -1,3 +1,4 @@
+import { eligible, requestApp } from "./windows";
 import { useState } from "react";
 import {
   ArrowDownToLine,
@@ -82,7 +83,11 @@ export function DeviceLive({ seat: s }: { seat: Seat }) {
       </div>
       <p>
         {s.caps.OS} · {m.cores} logical cores · {m.memory} GB RAM ·{" "}
-        {s.allows_install ? "Installs enabled" : "Installs disabled locally"}
+        {s.caps.Client === "Windows"
+          ? "Windows · approval per install"
+          : s.allows_install
+            ? "Installs enabled"
+            : "Installs disabled locally"}
       </p>
       <div className="row">
         <Activity />
@@ -117,10 +122,15 @@ export function Inventory({
   const keys = Array.from(
     new Set([
       ...required,
-      ...Object.keys(lab.packages),
+      ...(s.caps.Client === "Windows" ? [] : Object.keys(lab.packages)),
       ...Object.keys(s.caps),
     ]),
-  ).filter((k) => !["OS", "arch"].includes(k) && !lab.tools?.[k]);
+  ).filter(
+    (k) =>
+      !["OS", "arch", "Folders", "Client"].includes(k) &&
+      !k.startsWith("update.") &&
+      !lab.tools?.[k],
+  );
   const current = s.online && !s.disabled && s.allows_install != null;
   return (
     <div className="inventory">
@@ -143,8 +153,11 @@ export function Inventory({
       {keys
         .filter((k) => all || required.includes(k))
         .map((k) => {
-          const tool = fixFor(lab, k);
-          const present = s.caps[k] || (s.scanned ? "Missing" : "Unknown");
+          const tool = s.caps.Client === "Windows" ? null : fixFor(lab, k);
+          const action = eligible(s, k);
+          const present =
+            s.caps[k] ||
+            (s.scanned && s.caps.Client !== "Windows" ? "Missing" : "Unknown");
           const issue =
             ["Check failed", "Missing", "Mismatch"].includes(present) ||
             (lab.packages[k] && present !== lab.packages[k]);
@@ -156,6 +169,9 @@ export function Inventory({
               </div>
               <div>
                 <span className={issue ? "red" : ""}>{present}</span>
+                {s.caps["update." + k] && (
+                  <small>Available {s.caps["update." + k]}</small>
+                )}
                 {lab.packages[k] && <small>Target {lab.packages[k]}</small>}
                 {tool && lab.tools?.[tool] && (
                   <small>
@@ -165,7 +181,13 @@ export function Inventory({
                   </small>
                 )}
               </div>
-              {tool && current && s.allows_install ? (
+              {action ? (
+                <button
+                  onClick={() => requestApp({ lab, act }, k, [s], action)}
+                >
+                  {action}
+                </button>
+              ) : tool && current && s.allows_install ? (
                 <button
                   title={nameOf(lab, tool)}
                   onClick={() =>
