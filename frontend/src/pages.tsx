@@ -1,6 +1,13 @@
 import { WindowsApps, SendFolder } from "./windows";
 import { useLocation } from "react-router-dom";
-import { RunReview, Distribution, fixFor, promptInstall } from "./device";
+import {
+  hasErrors,
+  EditorActivity,
+  RunReview,
+  Distribution,
+  fixFor,
+  promptInstall,
+} from "./device";
 import { useState, useEffect } from "react";
 import { ArrowRight, Check, Play, Download, Printer } from "lucide-react";
 import {
@@ -250,6 +257,95 @@ function Reports({ lab, act }: Context) {
   );
 }
 
+function Conversation({ s, act }: { s: Seat; act: Context["act"] }) {
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const send = async (value: string, withMessage = false) => {
+    setBusy(true);
+    try {
+      if (
+        (await act("help", {
+          ids: [s.id],
+          value,
+          content: withMessage ? draft.trim() : "",
+        })) &&
+        withMessage
+      )
+        setDraft("");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="conversation">
+      <div className="row">
+        <strong>{s.help || "Repeated failure"}</strong>
+        {s.help && s.help !== "Resolved" && s.asked && (
+          <small>Opened {time(s.asked)}</small>
+        )}
+        {s.run.error && (
+          <small>
+            {s.run.error} · {s.hint}
+          </small>
+        )}
+      </div>
+      <div className="messages" aria-live="polite">
+        {s.messages?.length ? (
+          [...s.messages].reverse().map((m: Row) => (
+            <div key={m.time} className={m.author === "Faculty" ? "sent" : ""}>
+              <small>
+                {m.author} · {time(m.time)}
+              </small>
+              <p>{m.text}</p>
+            </div>
+          ))
+        ) : (
+          <p>{s.question || "No messages yet"}</p>
+        )}
+      </div>
+      <textarea
+        value={draft}
+        disabled={busy}
+        placeholder="Reply to this student…"
+        aria-label={"Message " + s.id}
+        maxLength={500}
+        onChange={(e) => setDraft(e.target.value)}
+      />
+      <div className="row">
+        <button
+          className="primary"
+          disabled={busy || !draft.trim()}
+          onClick={() => send("In progress", true)}
+        >
+          Send reply
+        </button>
+        {[
+          "Acknowledged",
+          "Assigned",
+          "In progress",
+          "Resolved",
+          "Requested",
+        ].map((k) => (
+          <button
+            key={k}
+            disabled={busy}
+            onClick={() => send(k, k === "Resolved")}
+          >
+            {k === "Requested"
+              ? "Reopen"
+              : k === "Assigned"
+                ? "Assign to assistant"
+                : k === "Resolved"
+                  ? draft.trim()
+                    ? "Reply and resolve"
+                    : "Resolve"
+                  : k}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 export function Pages(ctx: Context & { page: string }) {
   const { lab: l, act, go, open, page, switchMode, logout } = ctx,
     sim = l.mode === "sim",
@@ -694,35 +790,76 @@ export function Pages(ctx: Context & { page: string }) {
     return (
       <section>
         <h2>Register a student laptop</h2>
-        <p>
-          Share this student link. Open it on the laptop and download the
-          launcher. Once setup finishes, generate a code and approve the
-          matching PC.
-        </p>
-        <p>
-          <a className="text" href="/join" target="_blank" rel="noreferrer">
-            {window.location.origin}/join
-          </a>
-          <button
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(
-                  window.location.origin + "/join",
-                );
-                msg("Student link copied");
-              } catch {
-                msg("Select and copy the student link above.");
-              }
-            }}
-          >
-            Copy student link
-          </button>
-        </p>
-        {["127.0.0.1", "localhost"].includes(location.hostname) && (
-          <p>
-            For another laptop, replace the loopback address with your faculty
-            laptop’s LAN IP and start with --lan.
-          </p>
+        {l.lanProfiles?.length ? (
+          <>
+            <p>
+              Local demo · Share the Windows app and the profile for the faculty
+              PC’s Wi-Fi address. Use a trusted transfer. Choose LAN profile in
+              the student app, then enter the code below.
+            </p>
+            <div className="row">
+              <a href="/LabPulse-Student.exe" download>
+                Download student app
+              </a>
+              {l.lanProfiles.map((profile: Row) => (
+                <a
+                  key={profile.server}
+                  className="text"
+                  download="LabPulse-LAN.json"
+                  href={
+                    "data:application/json;charset=utf-8," +
+                    encodeURIComponent(JSON.stringify(profile))
+                  }
+                >
+                  {profile.server.includes("127.0.0.1")
+                    ? "This PC only"
+                    : "LAN profile"}{" "}
+                  · {profile.server}
+                </a>
+              ))}
+            </div>
+            <p>
+              Open{" "}
+              <a className="text" href="/join" target="_blank" rel="noreferrer">
+                student downloads
+              </a>{" "}
+              on this computer for optional extensions.
+            </p>
+          </>
+        ) : (
+          <>
+            {" "}
+            <p>
+              Share this student link. Open it on the laptop and download the
+              launcher. Once setup finishes, generate a code and approve the
+              matching PC.
+            </p>
+            <p>
+              <a className="text" href="/join" target="_blank" rel="noreferrer">
+                {window.location.origin}/join
+              </a>
+              <button
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(
+                      window.location.origin + "/join",
+                    );
+                    msg("Student link copied");
+                  } catch {
+                    msg("Select and copy the student link above.");
+                  }
+                }}
+              >
+                Copy student link
+              </button>
+            </p>
+            {["127.0.0.1", "localhost"].includes(location.hostname) && (
+              <p>
+                For Windows laptops use start_demo.bat and select the LAN
+                profile. The Python client can use --lan on an isolated network.
+              </p>
+            )}
+          </>
         )}
         <h3>One-use pairing code</h3>
         <p>Expires after 5 minutes. Approve the device after registration.</p>
@@ -1225,7 +1362,7 @@ export function Pages(ctx: Context & { page: string }) {
   const list = seats
     .filter((s) =>
       page === "Coding Errors"
-        ? s.run.error || ["Failed", "Review"].includes(s.labRun?.status)
+        ? hasErrors(s)
         : help
           ? s.help || s.attempts >= l.threshold
           : true,
@@ -1262,13 +1399,16 @@ export function Pages(ctx: Context & { page: string }) {
             </button>
             <Badge value={s.status} />
           </div>
+          {page === "Coding Errors" && <EditorActivity seat={s} errorsOnly />}
           {page === "Coding Errors" && s.labRun && (
             <>
               <h3>
                 {s.labRun.source} · {s.labRun.name || "Question"}
               </h3>
               <p>
-                {s.labRun.status} · {time(s.labRun.time)}
+                {s.labRun.status} ·{" "}
+                {s.labRun.category && s.labRun.category + " · "}
+                {time(s.labRun.time)}
               </p>
               <RunReview key={s.id + s.labRun.time} seat={s} go={go} />
             </>
@@ -1278,41 +1418,7 @@ export function Pages(ctx: Context & { page: string }) {
               Check lab environment
             </button>
           ) : help ? (
-            <>
-              <p>
-                {s.help || "Repeated failure"} · {s.question} · {s.attempts}{" "}
-                attempts ·{" "}
-                {s.asked
-                  ? Math.floor((l.now - s.asked) / 60) + " min waiting"
-                  : "Threshold reached"}{" "}
-                · {s.run.error} {s.hint}
-              </p>
-              <div className="row">
-                {[
-                  "Acknowledged",
-                  "Assigned",
-                  "In progress",
-                  "Resolved",
-                  "Requested",
-                ].map((k) => (
-                  <button
-                    key={k}
-                    onClick={() => {
-                      const reply =
-                        k === "Resolved" ? prompt("Reply to student") : "";
-                      if (reply !== null)
-                        act("help", { ids: [s.id], value: k, content: reply });
-                    }}
-                  >
-                    {k === "Requested"
-                      ? "Reopen"
-                      : k === "Assigned"
-                        ? "Assign to assistant"
-                        : k}
-                  </button>
-                ))}
-              </div>
-            </>
+            <Conversation key={l.start + ":" + p} s={s} act={act} />
           ) : page === "Workspace Preview" ? (
             <>
               <p>

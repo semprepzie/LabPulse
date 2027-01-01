@@ -11,9 +11,11 @@ import (
 	"time"
 )
 
+var runtimeCategories = map[string]bool{"NameError": true, "ReferenceError": true, "TypeError": true, "SyntaxError": true, "ModuleNotFoundError": true, "ImportError": true, "ValueError": true, "IndexError": true, "ZeroDivisionError": true, "IndentationError": true, "Runtime error": true, "Runtime unavailable": true, "Timeout": true}
+
 // Only the local VS Code integration can post a status. This listener never
 // accepts commands, paths to read, or a destination URL.
-func editorBridge(root string, c config, notify func(string), preview func(string, string, string)) (func(), error) {
+func editorBridge(root string, c config, notify func(string), preview func(string, string, string), feeds ...*activityFeed) (func(), error) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
@@ -26,11 +28,20 @@ func editorBridge(root string, c config, notify func(string), preview func(strin
 	}
 	server := &http.Server{ReadTimeout: 3 * time.Second, WriteTimeout: 18 * time.Second, MaxHeaderBytes: 4096}
 	server.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "POST" || r.URL.Path != "/run" || r.Header.Get("Authorization") != "Bearer "+token || r.Header.Get("Origin") != "" {
+		if r.Method != "POST" || (r.URL.Path != "/run" && r.URL.Path != "/tabs") || r.Header.Get("Authorization") != "Bearer "+token || r.Header.Get("Origin") != "" {
 			w.WriteHeader(403)
 			return
 		}
-		var run struct{ Name, Status, Code, Error string }
+		if r.URL.Path == "/tabs" {
+			var tabs []editorTab
+			if len(feeds) == 0 || !decodeBody(w, r, &tabs, 64000) || !feeds[0].setEditor(tabs) {
+				w.WriteHeader(400)
+				return
+			}
+			w.WriteHeader(204)
+			return
+		}
+		var run struct{ Name, Status, Code, Error, Category string }
 		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 300000))
 		decoder.DisallowUnknownFields()
 		if decoder.Decode(&run) != nil || decoder.Decode(&struct{}{}) != io.EOF || len(run.Name) == 0 || len(run.Name) > 100 || strings.ContainsAny(run.Name, "/\\:\r\n\x00") {
@@ -46,8 +57,16 @@ func editorBridge(root string, c config, notify func(string), preview func(strin
 			w.WriteHeader(400)
 			return
 		}
+		report := row{"name": run.Name, "status": run.Status, "source": "VS Code"}
+		if run.Category != "" {
+			if run.Status != "Failed" || !runtimeCategories[run.Category] {
+				w.WriteHeader(400)
+				return
+			}
+			report["category"] = run.Category
+		}
 		var ack row
-		if c.post("lab-run", row{"name": run.Name, "status": run.Status, "source": "VS Code"}, &ack) != nil {
+		if c.post("lab-run", report, &ack) != nil {
 			w.WriteHeader(502)
 			return
 		}

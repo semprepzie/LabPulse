@@ -964,3 +964,11 @@ aside > a { margin: 6px 0; padding: 13px 11px; font-size: 14px; }
 .run-summary { overflow-wrap: anywhere; }
 @media(max-width:940px){.shell{--side:64px}.shell.mini{--side:0}aside > a{padding:12px 6px;justify-content:center}}
 @media print { .context-nav {display:none} }
+.conversation,.code-tabs { margin-top:14px }
+.messages { max-height: 260px; overflow:auto; margin:12px 0; }
+.messages > div { width:fit-content; max-width:88%; background:#f0f3f8; padding:10px 14px; border-radius:12px; margin:6px 0 }
+.messages .sent { margin-left:auto; background:#e6f3ff }
+.messages p { margin:4px 0 0; color:#142c4d; white-space:pre-wrap }
+.conversation textarea,.inventory input[type=search] { width:100%; border:1px solid #bac7da; padding:10px 12px; border-radius:8px; margin:10px 0 }
+.code-tab { display:grid; gap:3px; padding:9px 0; border-bottom:1px solid #dae1ec; }
+.setup-mode {display:flex;align-items:center;gap:8px;margin:14px 0;font-weight:600;}

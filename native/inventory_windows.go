@@ -29,6 +29,17 @@ func version(path string) string {
 }
 
 var displayPrefixes = inventory{
+	"Cursor":           "cursor",
+	"VSCodium":         "vscodium",
+	"Neovim":           "neovim",
+	"Vim":              "vim ",
+	"Obsidian":         "obsidian",
+	"Slack":            "slack",
+	"Teams":            "microsoft teams",
+	"Discord":          "discord",
+	"Windows Terminal": "windows terminal",
+	"GitHub CLI":       "github cli",
+
 	"VS Code": "microsoft visual studio code", "java": "java ", "Git": "git version ", "Python": "python ", "Node.js": "node.js",
 	"CMake": "cmake", "Go": "go programming language", "Notepad++": "notepad++", "Rust": "rustup", "Docker CLI": "docker desktop",
 	"IntelliJ IDEA": "intellij idea", "PyCharm": "pycharm", "Android Studio": "android studio", "Sublime Text": "sublime text",
@@ -103,6 +114,17 @@ func javaPath(name string) string {
 }
 func tools() inventory {
 	return inventory{
+		"Cursor":           locate("cursor.exe", "Programs/cursor/Cursor.exe"),
+		"VSCodium":         locate("VSCodium.exe", "Programs/VSCodium/VSCodium.exe"),
+		"Neovim":           locate("nvim.exe", "Neovim/bin/nvim.exe"),
+		"Vim":              locate("vim.exe", "Vim/vim*/vim.exe"),
+		"Obsidian":         locate("obsidian.exe", "Programs/obsidian/Obsidian.exe"),
+		"Slack":            locate("slack.exe", "slack/slack.exe"),
+		"Teams":            locate("ms-teams.exe", "Microsoft/WindowsApps/ms-teams.exe"),
+		"Discord":          locate("discord.exe", "Discord/app-*/Discord.exe"),
+		"Windows Terminal": locate("wt.exe", "Microsoft/WindowsApps/wt.exe"),
+		"GitHub CLI":       locate("gh.exe", "GitHub CLI/gh.exe"),
+
 		"java": javaPath("java.exe"), "javac": javaPath("javac.exe"),
 		"Python":  locate("python.exe", "Programs/Python/Python*/python.exe", "Python*/python.exe"),
 		"VS Code": locate("Code.exe", "Programs/Microsoft VS Code/Code.exe", "Microsoft VS Code/Code.exe"),

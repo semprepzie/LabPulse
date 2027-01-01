@@ -210,3 +210,57 @@ def test_native_actions_are_scoped():
         act("bundle", "", files=[{"name": "Lab/a.txt", "content": "SGk="}])
         assert queue.call_count == 3
         assert "hash" in queue.call_args.args[-1]["files"][0]
+
+
+def test_classroom_scope():
+    import pytest
+    from fastapi import HTTPException
+    from pydantic import ValidationError
+
+    from backend.actions import append_message
+    from backend.schemas import Beat, EditorTab
+
+    seat = {}
+    for i in range(25):
+        append_message(seat, "Student", str(i))
+    assert len(seat["messages"]) == 20
+    assert seat["messages"][0]["text"] == "5"
+    with pytest.raises(HTTPException):
+        append_message(seat, "Student", "X" * 501)
+    with pytest.raises(ValidationError):
+        EditorTab(
+            name="C:/Users/private/a.py",
+            errors=1,
+            line=1,
+            issue="Syntax error",
+            active=True,
+        )
+    with pytest.raises(ValidationError):
+        Beat(
+            seq=1,
+            caps={},
+            metrics={
+                "cpu": 1,
+                "ram": 1,
+                "disk": 2,
+                "uptime": 12,
+                "free": 5,
+                "available": 3,
+            },
+            browser=["https://personal.invalid/"],
+        )
+
+
+def test_catalog_consistency():
+    import re
+    from pathlib import Path
+
+    from catalog import WINDOWS_APPS
+
+    source = (
+        Path("native/core.go")
+        .read_text()
+        .split("var packages = map[string]string{")[1]
+        .split("}")[0]
+    )
+    assert dict(re.findall(r'"([^"]+)":\s*"([^"]+)"', source)) == WINDOWS_APPS

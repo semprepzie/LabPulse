@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+from io import BytesIO
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -59,6 +60,17 @@ def run(root):
                     json={
                         "seq": seq,
                         "caps": caps,
+                        "auto_setup": seq >= 2,
+                        "browser": ["MDN", "Other tab"],
+                        "editor": [
+                            {
+                                "name": "example.py",
+                                "errors": 1,
+                                "line": 7,
+                                "issue": "Unknown name",
+                                "active": True,
+                            }
+                        ],
                         "allows_install": False,
                         "environment": {"JAVA_HOME": "Ready"},
                         "apps": [{"name": "VS Code", "instances": 1, "mb": 140}],
@@ -94,6 +106,13 @@ def run(root):
                     == Path("editor/extension.js").read_bytes()
                 )
                 assert "extension.vsixmanifest" in archive.namelist()
+            with ZipFile(BytesIO(c.get("/LabPulse-Browser.zip").content)) as archive:
+                assert set(archive.namelist()) == {
+                    "panel.html",
+                    "panel.js",
+                    "manifest.json",
+                    "open.js",
+                }
             page.goto(url)
             page.fill("input", password)
             page.locator("form button").click()
@@ -119,6 +138,20 @@ def run(root):
                 ).status_code
                 == 400
             )
+            assert (
+                c.post(
+                    "/api/action",
+                    json={
+                        "mode": "real",
+                        "ids": [pc["id"]],
+                        "action": "app_install",
+                        "value": "VS Code",
+                        "confirmed": True,
+                        "automatic": True,
+                    },
+                ).status_code
+                == 400
+            )
             page.get_by_text("Select all", exact=True).click()
             for i, (label, action, value) in enumerate(
                 [
@@ -128,6 +161,8 @@ def run(root):
                 ]
             ):
                 page.get_by_label("Windows application").select_option(value)
+                if i == 1:
+                    page.get_by_label("Automatic setup", exact=False).check()
                 button = page.get_by_text(label + " on 1 eligible")
                 expect(button).to_be_enabled(timeout=9000)
                 start = time.monotonic()
@@ -143,7 +178,10 @@ def run(root):
                     )
                 )
                 job = beat(i + 2)
-                assert job["kind"] == action and job["payload"] == {"package": value}
+                assert job["kind"] == action and job["payload"] == {
+                    "package": value,
+                    **({"automatic": True} if i == 1 else {}),
+                }
                 c.post(
                     "/api/result",
                     headers=h,
@@ -153,9 +191,34 @@ def run(root):
                         "detail": "Declined by test double",
                     },
                 ).raise_for_status()
+            # Help is bound to the active practical, session and device token.
+            state = c.get("/api/state").json()
+            details = {
+                "kind": "help",
+                "practical": state["practical"],
+                "session": state["start"],
+                "text": "Which line should I change?",
+            }
+            c.post("/api/student", headers=h, json=details).raise_for_status()
+            page.locator("aside").get_by_text("Students", exact=True).click()
+            expect(page.get_by_text(details["text"])).to_be_visible()
+            page.get_by_label("Message " + pc["id"]).fill(
+                "Check the variable on line 7."
+            )
+            page.get_by_text("Send reply", exact=True).click()
+            assert socket.recv(timeout=3) == "wake"
+            assert beat(5) is None
+            assert (
+                c.get("/api/state").json()["seats"][0]["messages"][-1]["author"]
+                == "Faculty"
+            )
             socket.close()
             page.locator("aside").get_by_text("Computers", exact=True).click()
             page.locator(".pc").first.click()
+            expect(
+                page.get_by_text("Unknown name · line 7", exact=False).last
+            ).to_be_visible()
+            expect(page.get_by_text("2. Other tab", exact=True).last).to_be_visible()
             page.get_by_text("Environment checks").last.click()
             expect(page.get_by_text("JAVA_HOME", exact=True).last).to_be_visible()
             for status in ["Running", "Passed", "Failed", "Review"]:

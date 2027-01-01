@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>LabPulse · Classroom window</title>
+    <style>
+      body {
+        font: 15px/1.5 system-ui;
+        color: #152844;
+        margin: 22px;
+      }
+      h1 {
+        font-size: 22px;
+      }
+      button,
+      input {
+        padding: 11px;
+        font: inherit;
+        border: 1px solid #a8b7ca;
+        border-radius: 7px;
+      }
+      input {
+        width: 90%;
+      }
+      button {
+        cursor: pointer;
+        background: #174aba;
+        color: white;
+        margin: 12px 0;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+      b {
+        color: #076459;
+      }
+      ol {
+        padding-left: 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Share this lab window</h1>
+    <p>
+      Faculty see only the labels below. Other sites appear as “Other tab”.
+      Closing this panel stops sharing. New tabs in the selected window update
+      automatically.
+    </p>
+    <label
+      >Local key from Lab setup<input
+        id="key"
+        type="password"
+        autocomplete="off"
+    /></label>
+    <button id="share">Share window</button>
+    <button id="stop" disabled>Stop</button>
+    <div><b id="state" role="status">Preview only</b></div>
+    <ol id="sites"></ol>
+    <script src="panel.js"></script>
+  </body>
+</html>

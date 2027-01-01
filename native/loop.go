@@ -21,7 +21,7 @@ var jobID = regexp.MustCompile("^[a-f0-9]{24}$")
 
 type signals struct {
 	wake   chan struct{}
-	update func(string, string, string)
+	update func(string, string, string, reply)
 }
 
 func loop(ctx context.Context, root string, c config, delay time.Duration, sample func() row, scan func() inventory, work func(string, job) result, hooks ...signals) error {
@@ -86,7 +86,7 @@ func loop(ctx context.Context, root string, c config, delay time.Duration, sampl
 			if busy != "" {
 				activity = "In progress: " + busy
 			}
-			ui.update(status, activity, notice)
+			ui.update(status, activity, notice, response)
 		}
 		if t := response.Task; ctx.Err() == nil && e == nil && t != nil && busy == "" && jobID.MatchString(t.ID) {
 			ledger := filepath.Join(jobs, t.ID)
@@ -117,7 +117,7 @@ func loop(ctx context.Context, root string, c config, delay time.Duration, sampl
 				go func(task job) {
 					r := work(root, task)
 					var refreshed inventory
-					if task.Kind == "scan" || strings.HasPrefix(task.Kind, "app_") {
+					if task.Kind == "scan" || (r.OK && strings.HasPrefix(task.Kind, "app_")) {
 						refreshed = scan()
 					}
 					done <- completion{r, refreshed}

@@ -27,8 +27,11 @@ func TestEditor(t *testing.T) {
 	seen := make(chan string, 10)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var data inventory
-		if r.URL.Path != "/api/lab-run" || r.Header.Get("Authorization") != "Bearer device" || json.NewDecoder(r.Body).Decode(&data) != nil || len(data) != 3 || data["source"] != "VS Code" {
+		if r.URL.Path != "/api/lab-run" || r.Header.Get("Authorization") != "Bearer device" || json.NewDecoder(r.Body).Decode(&data) != nil || (len(data) != 3 && !(len(data) == 4 && data["category"] == "NameError" && data["status"] == "Failed")) || data["source"] != "VS Code" {
 			t.Error("unexpected report")
+		}
+		if data["status"] == "Failed" && data["category"] != "NameError" {
+			t.Error("missing runtime category")
 		}
 		seen <- data["name"] + " " + data["status"]
 		fmt.Fprint(w, "{}")

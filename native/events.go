@@ -17,8 +17,13 @@ func pulse(wake chan struct{}) {
 
 // The server can request a fresh heartbeat. Jobs still pass through the authenticated API.
 func notifications(ctx context.Context, c config, wake chan struct{}) {
+	dialer := *websocket.DefaultDialer
+	if c.Certificate != "" {
+		dialer.TLSClientConfig = c.tlsConfig()
+		dialer.Proxy = nil
+	}
 	for ctx.Err() == nil {
-		conn, _, err := websocket.DefaultDialer.DialContext(ctx, "wss"+strings.TrimPrefix(c.Server, "https")+"/device-live", http.Header{"Authorization": {"Bearer " + c.Token}})
+		conn, _, err := dialer.DialContext(ctx, "wss"+strings.TrimPrefix(c.Server, "https")+"/device-live", http.Header{"Authorization": {"Bearer " + c.Token}})
 		if err == nil {
 			stop := context.AfterFunc(ctx, func() { conn.Close() })
 			conn.SetReadLimit(64)

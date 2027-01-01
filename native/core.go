@@ -22,10 +22,12 @@ import (
 type row map[string]any
 type inventory map[string]string
 type config struct {
-	ID     string `json:"id"`
-	Token  string `json:"token"`
-	Server string `json:"server"`
-	Seq    int64  `json:"seq"`
+	Certificate string `json:"certificate,omitempty"`
+	local       *http.Client
+	ID          string `json:"id"`
+	Token       string `json:"token"`
+	Server      string `json:"server"`
+	Seq         int64  `json:"seq"`
 }
 type file struct{ Name, Content, Hash string }
 type job struct {
@@ -33,13 +35,21 @@ type job struct {
 	Expires             float64
 	Payload             struct {
 		file
-		Package string
-		Files   []file
+		Package   string
+		Automatic bool
+		Files     []file
 	}
 }
+type message struct {
+	Author, Text string
+	Time         float64
+}
 type reply struct {
-	Task   *job
-	Notice string
+	Messages        []message
+	Session         float64
+	Practical, Help string
+	Task            *job
+	Notice          string
 }
 type result struct {
 	ID     string `json:"id"`
@@ -66,7 +76,13 @@ func (c config) post(route string, data any, out any) error {
 	if c.Token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.Token)
 	}
-	res, err := client.Do(req)
+	transport := client
+	if c.local != nil {
+		transport = c.local
+	} else if c.Certificate != "" {
+		return errors.New("Reconnect with your LAN profile")
+	}
+	res, err := transport.Do(req)
 	if err != nil {
 		return err
 	}
@@ -173,6 +189,17 @@ func deliver(root string, files []file) (string, error) {
 
 // Only IDs in this compiled catalog can reach WinGet.
 var packages = map[string]string{
+	"Cursor":           "Anysphere.Cursor",
+	"VSCodium":         "VSCodium.VSCodium",
+	"Neovim":           "Neovim.Neovim",
+	"Vim":              "Vim.Vim",
+	"Obsidian":         "Obsidian.Obsidian",
+	"Slack":            "SlackTechnologies.Slack",
+	"Teams":            "Microsoft.Teams",
+	"Discord":          "Discord.Discord",
+	"Windows Terminal": "Microsoft.WindowsTerminal",
+	"GitHub CLI":       "GitHub.cli",
+
 	"Python": "Python.Python.3.12", "VS Code": "Microsoft.VisualStudioCode", "Git": "Git.Git",
 	"java": "EclipseAdoptium.Temurin.21.JDK", "Node.js": "OpenJS.NodeJS.LTS", "Go": "GoLang.Go",
 	"LLVM": "LLVM.LLVM", "PowerShell": "Microsoft.PowerShell", "Sublime Text": "SublimeHQ.SublimeText.4",

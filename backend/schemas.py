@@ -55,7 +55,43 @@ EnvironmentKey = Literal[
 ]
 
 
+class EditorTab(Strict):
+    name: str = Field(min_length=1, max_length=100, pattern=r"^[^/\\:\x00-\x1f]+$")
+    active: bool
+    errors: int = Field(ge=0, le=10000)
+    line: int = Field(ge=0, le=10000000)
+    issue: Literal[
+        "",
+        "Syntax error",
+        "Missing dependency",
+        "Unknown name",
+        "Type mismatch",
+        "Editor error",
+        "Undefined reference",
+    ]
+
+
 class Beat(Strict):
+    auto_setup: bool = False
+    editor: list[EditorTab] | None = Field(default=None, max_length=64)
+    browser: (
+        list[
+            Literal[
+                "MDN",
+                "Python Docs",
+                "Microsoft Learn",
+                "Node.js",
+                "Java Docs",
+                "Go Docs",
+                "Rust Docs",
+                "W3Schools",
+                "VS Code Docs",
+                "Stack Overflow",
+                "Other tab",
+            ]
+        ]
+        | None
+    ) = Field(default=None, max_length=100)
     environment: (
         dict[EnvironmentKey, Literal["Set", "Ready", "Invalid", "Missing"]] | None
     ) = None
@@ -65,7 +101,7 @@ class Beat(Strict):
     busy: Short = ""
     seq: int = Field(gt=0, lt=2**62)
     metrics: Metrics
-    caps: dict[Short, Short] = Field(max_length=96)
+    caps: dict[Short, Short] = Field(max_length=160)
 
 
 class Stage(Strict):
@@ -145,9 +181,26 @@ class Action(Strict):
     requests: dict[Short, Practical] = Field(default_factory=dict, max_length=100)
     content: str = Field(default="", max_length=683000)
     confirmed: bool = False
+    automatic: bool = False
 
 
 class LabRun(Strict):
+    category: Literal[
+        "",
+        "NameError",
+        "ReferenceError",
+        "TypeError",
+        "SyntaxError",
+        "ModuleNotFoundError",
+        "ImportError",
+        "ValueError",
+        "IndexError",
+        "ZeroDivisionError",
+        "IndentationError",
+        "Runtime error",
+        "Runtime unavailable",
+        "Timeout",
+    ] = ""
     source: Literal["VS Code", "Student"]
     name: Short
     status: Literal["Running", "Passed", "Failed", "Review", "Clear"]

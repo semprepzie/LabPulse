@@ -1,6 +1,21 @@
 # LabPulse test results
 
-## Current Windows GUI and faculty dashboard
+## Classroom demo, messaging and Windows setup
+
+All tests below ran on a Linux host using disposable data and local connections. No actions were sent to a real student laptop.
+
+| Check | Observed outcome |
+| --- | --- |
+| Automated suites | 42 pytest cases passed with one Starlette HTTPX deprecation warning. Ruff, 13 Go tests including Node bridge fixtures, Windows amd64 vet, Windows GUI cross-build, TypeScript and the Vite production build passed. |
+| Extracted faculty kit | `scripts/demo_bundle.py` and `scripts/demo_smoke.py` built and extracted the ZIP and ran its server with a fresh database. Checked the dashboard, join page, EXE, both extensions and both Python downloads. Imported the public TLS certificate, enrolled a test device, rejected code reuse, approved it and verified that the device listener blocks faculty sign-in and state. The test used Python directly. The Windows batch launcher still needs a physical Windows trial. |
+| Native UI and chat | In an isolated Wine desktop the Windows EXE imported a profile through the file dialog, paired, requested help and displayed a faculty reply sent in Chromium. Fixed a crash on close during layout. Three consecutive reconnect and close cycles exited with code zero. The final build also reconnected, toggled setup consent on and off with matching API state, and exited cleanly. |
+| Browser and VS Code | Extension scripts used substitute browser tab and VS Code APIs with the real student bridge. Verified an unknown name on line 7 of main.py, omitted unrelated files and raw diagnostics, checked reference-site and anonymous tab labels, and cleared sharing on Stop. Chromium administrator policy blocked loading unpacked extensions. Neither complete extension host was verified. |
+| Software controls | `scripts/windows_smoke.py` used a simulated Windows client in Chromium. Tested missing approval, automatic update selection, interactive requests, removal restrictions, declined jobs, conversation replies and diagnostic views. Go tests rejected expired authorization, automatic uninstall and unknown packages. No actual WinGet package was installed, updated or removed. |
+| Timing | Final local faculty click to simulated device notification took 365, 196 and 180 ms. Run events to dashboard rendering took 310, 271, 272 and 226 ms. These samples exclude program execution and installer time. They are not a LAN or Render latency guarantee. |
+| Three-agent expo | `scripts/expo_smoke.py` passed three independent Python agents, 31 pages, 30 tool links, folder receipts, desktop controls, student exercises, hybrid mode and simulated failure handling. A client logged a refused connection when the server stopped after the assertions. |
+| Hosted configuration | `scripts/hosted_smoke.py` passed local HTTPS kit download, approval, validation and reconnection to the same identity after a server restart. Uvicorn logged a graceful shutdown timeout with zero running tasks and the agent retried the temporary connection failure. Live Render deployment was not verified. |
+
+## Previous Windows GUI and faculty dashboard
 
 | Check | Observed outcome |
 | --- | --- |

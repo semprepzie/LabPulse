@@ -21,9 +21,14 @@ from sqlalchemy.orm.attributes import flag_modified
 from catalog import NEEDS, PACKAGES, TITLES, TOOL_LABELS, TOOLS, WINDOWS_APPS, digest
 from simulator.virtual_lab import FAULTS, SCENARIOS, log, seat, tick
 
-from .actions import find, perform, queue, require, summary
+from .actions import append_message, find, perform, queue, require, summary
 from .analytics import concepts, record_run
-from .download import editor_extension, student_bundle, student_launcher
+from .download import (
+    browser_extension,
+    editor_extension,
+    student_bundle,
+    student_launcher,
+)
 from .engine import allocate, analyse, diagnose
 from .schemas import Action, Beat, LabRun, Login, Mode, Pair, Result, Student
 from .storage import Archive, Device, File, Job, Lab, home, jobs, tx
@@ -73,6 +78,8 @@ admin = [Depends(faculty)]
 viewers: set[asyncio.Event] = set()
 listeners: dict[asyncio.Event, str] = {}
 reviews: dict[str, dict] = {}
+# Keep transient editor and browser activity out of the database and exports.
+activity: dict[str, tuple[float, dict]] = {}
 
 
 @app.middleware("http")
@@ -139,6 +146,18 @@ def windows_client():
         media_type="application/octet-stream",
         filename=name,
         headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.get("/LabPulse-Browser.zip")
+def browser_download():
+    return Response(
+        browser_extension(),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": 'attachment; filename="LabPulse-Browser.zip"',
+            "Cache-Control": "no-store",
+        },
     )
 
 
@@ -291,12 +310,25 @@ def heartbeat(data: Beat, authorization: Auth):
             seen=now,
             caps=data.caps,
             metrics=data.metrics.model_dump(),
+            autoSetup=data.auto_setup and data.caps.get("Client") == "Windows",
             environment=data.environment,
             apps=None if data.apps is None else [app.model_dump() for app in data.apps],
             allows_install=data.allows_install,
             scanned=data.scanned,
             busy=data.busy,
         )
+        if data.editor is None and data.browser is None:
+            activity.pop(dev.id, None)
+        else:
+            activity[dev.id] = (
+                now,
+                {
+                    "editor": None
+                    if data.editor is None
+                    else [tab.model_dump() for tab in data.editor],
+                    "browser": data.browser,
+                },
+            )
         d["history"] = (d["history"] + [d["metrics"]])[-20:]
         task = None
         for j in jobs(db, dev.id):
@@ -332,6 +364,7 @@ def heartbeat(data: Beat, authorization: Auth):
             "sharing": d.get("preview", {}).get("until", 0),
             "help": d["help"],
             "reply": d.get("reply", ""),
+            "messages": d.get("messages", []),
             "notice": lab.get("notice", ""),
             "submission": d.get("submission", {}).get("state", ""),
         }
@@ -429,8 +462,8 @@ def student(data: Student, authorization: Auth):
         text = data.text
         detail = ""
         if kind == "help":
-            require(text.strip())
-            d.update(question=text[:500], asked=now, help="Requested", reply="")
+            append_message(d, "Student", text)
+            d.update(question=text.strip(), asked=now, help="Requested", reply="")
         elif kind == "run":
             require(data.run)
             d["attempts"] = (
@@ -497,6 +530,11 @@ def action(a: Action, request: Request):
         obj = db.get(Lab, a.mode)
         obj.data = perform(db, obj.data, a)
         flag_modified(obj, "data")
+    if a.mode == "real" and a.action in {"remove", "select", "new_session"}:
+        for pc in a.ids if a.action == "remove" else list(activity):
+            activity.pop(pc, None)
+        for pc in a.ids if a.action == "remove" else list(reviews):
+            reviews.pop(pc, None)
     return {"ok": True}
 
 
@@ -515,6 +553,9 @@ def state(mode: Mode = "real"):
                 for s in lab["seats"]:
                     if "offline" not in s["faults"]:
                         s["seen"] = now
+        for pc, (seen, _) in list(activity.items()):
+            if now - seen >= 15:
+                activity.pop(pc, None)
         data = {**lab, **analyse(lab, now)}
         for d in data["seats"]:
             if d.get("preview", {}).get("until", 0) < now or not d["online"]:
@@ -523,9 +564,22 @@ def state(mode: Mode = "real"):
             if report and d["online"] and report["until"] > now:
                 d["labRun"] = {
                     k: report[k]
-                    for k in ("source", "name", "status", "time", "until", "shared")
+                    for k in (
+                        "source",
+                        "name",
+                        "status",
+                        "time",
+                        "until",
+                        "shared",
+                        "category",
+                    )
                 }
+            if mode == "real" and d["online"] and not d.get("disabled"):
+                seen, snapshot = activity.get(d["id"], (0, {}))
+                if now - seen < 15:
+                    d.update(snapshot)
             if not d["online"]:
+                d["autoSetup"] = False
                 d["apps"] = None
                 d["environment"] = None
             if "checkpoint" in d:
@@ -561,6 +615,7 @@ def state(mode: Mode = "real"):
             packages=PACKAGES,
             tools=TOOLS,
             windowsApps=WINDOWS_APPS,
+            lanProfiles=getattr(app.state, "lan_profiles", []),
             toolLabels=TOOL_LABELS,
             scenarios=SCENARIOS,
             faultOptions=FAULTS,

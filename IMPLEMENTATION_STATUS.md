@@ -48,11 +48,18 @@ The public sign-in page and /join offer a single Python application download. De
 
 The student setup page has its own build entry at /join and /join/. The faculty login links there before download. The launcher prefers the Render external URL, displays its student role and supports switching a previous installation via PAIR.
 
+## Local demo and classroom assistance
+
+- The prebuilt kit includes React assets and the standalone Windows EXE. `start_demo.bat` starts a faculty-only localhost interface and a TLS device service. Device Registration exports public LAN profiles. The client keeps distinct pairings for each server and certificate.
+- Student questions and faculty replies use the existing assistance queue. Students see status and an unread reply notice. Current practical history is bounded to 20 messages per seat.
+- With sharing enabled, the VS Code extension automatically reports open source filenames, counts, first error category and line number for a trusted workspace. The optional Chromium extension previews one selected normal window. Supported site labels and anonymous other tabs appear in the device view. Expiring snapshots are held in memory.
+- The Windows client checks more development tools, editors and communications apps, including Cursor, VSCodium, Teams, Slack and Discord. Versions and updates depend on available metadata and WinGet matches. The fixed catalog and local two-hour approval keep installation requests bounded. Installers can still need supervision.
+
 ## Windows desktop and faculty dashboard
 
-The Windows x64 download is a standalone Go GUI. It reuses the saved identity and has tabs for connection, sharing a run and permissions. Students can select a delivery directory, share a redacted file from any drive and opt into opening the visible window at sign-in. Optional sharing resets each session. No administrator permission is requested on launch.
+The Windows x64 download is a standalone Go GUI. It reuses the saved identity and has tabs for Connection, Share a run, Messages, Lab setup and Permissions. Students can select a delivery directory, share a redacted file from any drive and opt into opening the visible window at sign-in. Optional sharing resets each session. No administrator permission is requested on launch.
 
-Faculty navigation has seven sections and 31 routes. A device WebSocket signals queued work and the existing authenticated API retrieves it. Periodic heartbeats continue during scans. Real PCs report optional development app usage and status for 11 environment variables. The client checks tools on PATH, through vendor paths and through Windows registrations. Fourteen WinGet package IDs support locally approved requests. Uninstall requires a local installation record.
+Faculty navigation has seven sections and 31 routes. A device WebSocket signals queued work and the existing authenticated API retrieves it. Periodic heartbeats continue during scans. Real PCs report optional development app usage and status for 11 environment variables. The client checks tools on PATH, through vendor paths and through Windows registrations. Twenty-four WinGet package IDs support locally approved requests. A time-limited approval allows faculty to install or update eligible apps using installer defaults. Uninstall requires a local installation record.
 
 The downloadable VS Code extension reports explicit Python and JavaScript runs. Students can preview a failure and decide whether to send details. Faculty review temporary reports under Coding Errors or on the device. A reference check evaluates the selected practical separately from the student's program. The Python client remains available for its exercise editor, checkpoint rescue and isolated tool bundles.
 

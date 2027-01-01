@@ -60,6 +60,59 @@ export function promptInstall(
   }
 }
 
+export function hasErrors(s: Seat) {
+  return Boolean(
+    s.run?.error ||
+    ["Failed", "Review"].includes(s.labRun?.status) ||
+    s.editor?.some((t: Row) => t.errors > 0),
+  );
+}
+const hints: Record<string, string> = {
+  "Missing dependency": "Check the selected interpreter and required packages.",
+  "Unknown name": "Check the spelling and where this name is defined.",
+  "Type mismatch": "Compare the expected type with the supplied value.",
+  "Syntax error": "Check brackets, punctuation and indentation near this line.",
+  "Undefined reference": "Check the linked library and symbol name.",
+  "Editor error": "Review the Problems panel with the student.",
+};
+export function EditorActivity({
+  seat: s,
+  errorsOnly = false,
+}: {
+  seat: Seat;
+  errorsOnly?: boolean;
+}) {
+  if (!s.editor) return null;
+  const tabs = s.editor.filter((t: Row) => !errorsOnly || t.errors);
+  if (errorsOnly && !tabs.length) return null;
+  return (
+    <div className="code-tabs">
+      <b>
+        {errorsOnly
+          ? "VS Code problems"
+          : "VS Code · " + tabs.length + " open lab files"}
+      </b>
+      {tabs.map((t: Row, i: number) => (
+        <div className="code-tab" key={i}>
+          <strong>
+            {t.active ? "● " : ""}
+            {t.name}
+          </strong>
+          {t.errors ? (
+            <>
+              <span className="red">
+                {t.issue} · line {t.line} · {t.errors} total
+              </span>
+              <small>{hints[t.issue]}</small>
+            </>
+          ) : (
+            <small>No reported errors</small>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
 export function DeviceLive({ seat: s }: { seat: Seat }) {
   const m = s.metrics;
   if (!s.online) return <p>Waiting for a fresh heartbeat.</p>;
@@ -84,7 +137,9 @@ export function DeviceLive({ seat: s }: { seat: Seat }) {
       <p>
         {s.caps.OS} · {m.cores} logical cores · {m.memory} GB RAM ·{" "}
         {s.caps.Client === "Windows"
-          ? "Windows · approval per install"
+          ? s.autoSetup
+            ? "Windows · automatic setup approved"
+            : "Windows · approval per install"
           : s.allows_install
             ? "Installs enabled"
             : "Installs disabled locally"}
@@ -100,7 +155,16 @@ export function DeviceLive({ seat: s }: { seat: Seat }) {
             s.apps.map((app: Row) => (
               <span key={app.name}>
                 {app.name} ·{" "}
-                {["VS Code", "Notepad++", "Sublime Text"].includes(app.name)
+                {[
+                  "VS Code",
+                  "Notepad++",
+                  "Sublime Text",
+                  "Vim",
+                  "Neovim",
+                  "Cursor",
+                  "VSCodium",
+                  "Obsidian",
+                ].includes(app.name)
                   ? "Code editor"
                   : [
                         "PyCharm",
@@ -110,14 +174,35 @@ export function DeviceLive({ seat: s }: { seat: Seat }) {
                         "Android Studio",
                       ].includes(app.name)
                     ? "IDE"
-                    : "Development tool"}{" "}
+                    : ["Slack", "Discord", "Teams"].includes(app.name)
+                      ? "Messaging"
+                      : "Development tool"}{" "}
                 · {app.instances}× · {app.mb} MB
+                {s.caps[app.name] && s.caps[app.name] !== "Missing" && (
+                  <> · {s.caps[app.name]}</>
+                )}
+                {s.caps["update." + app.name] && (
+                  <strong> · Update {s.caps["update." + app.name]}</strong>
+                )}
               </span>
             ))
           ) : (
             <small>No supported apps detected</small>
           )}
         </div>
+      )}
+      <EditorActivity seat={s} />
+      {s.browser && (
+        <details open>
+          <summary>Shared browser window · {s.browser.length} tabs</summary>
+          <div className="row app-list">
+            {s.browser.map((label: string, i: number) => (
+              <span key={i}>
+                {i + 1}. {label}
+              </span>
+            ))}
+          </div>
+        </details>
       )}
       {s.environment && (
         <details>
@@ -134,7 +219,9 @@ export function DeviceLive({ seat: s }: { seat: Seat }) {
       {s.labRun && (
         <p className="run-summary">
           <Badge value={s.labRun.status} /> {s.labRun.source} ·{" "}
-          {s.labRun.name || "Question"} · {time(s.labRun.time)}
+          {s.labRun.name || "Question"} ·{" "}
+          {s.labRun.category && s.labRun.category + " · "}
+          {time(s.labRun.time)}
         </p>
       )}
       {s.busy && <p className="banner">Running · {s.busy}</p>}
@@ -148,6 +235,7 @@ export function Inventory({
   act,
 }: { s: Seat } & Pick<Context, "lab" | "act">) {
   const [all, expand] = useState(false);
+  const [filter, search] = useState("");
   const required = lab.needs[lab.practical];
   const keys = Array.from(
     new Set([
@@ -181,8 +269,23 @@ export function Inventory({
           : "Waiting for software scan"}{" "}
         · {lab.titles[lab.practical]}
       </small>
+      {all && (
+        <input
+          type="search"
+          aria-label="Search software inventory"
+          placeholder="Find a tool or version"
+          value={filter}
+          onChange={(e) => search(e.target.value)}
+        />
+      )}
       {keys
-        .filter((k) => all || required.includes(k))
+        .filter((k) =>
+          all
+            ? (k + " " + (s.caps[k] || ""))
+                .toLowerCase()
+                .includes(filter.toLowerCase())
+            : required.includes(k),
+        )
         .map((k) => {
           const tool = s.caps.Client === "Windows" ? null : fixFor(lab, k);
           const action = eligible(s, k);

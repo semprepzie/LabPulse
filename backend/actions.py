@@ -84,6 +84,13 @@ def summary(lab):
     )
 
 
+def append_message(seat, author, text):
+    text = text.strip()
+    require(0 < len(text) <= 500 and "\0" not in text, "Use 1–500 characters")
+    entry = {"author": author, "text": text, "time": time.time()}
+    seat["messages"] = [*seat.get("messages", []), entry][-20:]
+
+
 def perform(db, lab, a):
     op = a.action
     v = a.value
@@ -119,9 +126,15 @@ def perform(db, lab, a):
                 caps = d["caps"]
                 require(
                     caps.get("Client") == "Windows"
-                    and caps.get("WinGet") == "Installed",
+                    and caps.get("WinGet") == "Installed"
+                    and not d.get("busy"),
                     "Windows client with WinGet required",
                 )
+                if a.automatic:
+                    require(
+                        op in ("app_install", "app_update") and d.get("autoSetup"),
+                        "Session approval required for automatic setup",
+                    )
                 eligible = (
                     caps.get(v) == "Missing"
                     if op == "app_install"
@@ -131,6 +144,8 @@ def perform(db, lab, a):
                     eligible = caps.get("managed." + v) == WINDOWS_APPS[v]
                 require(eligible, "Rescan before requesting this change")
             payload = {"package": v}
+            if a.automatic:
+                payload["automatic"] = True
         for d in targets:
             queue(db, d, op, p, payload)
         log(lab, op, ", ".join(a.ids), v)
@@ -202,6 +217,7 @@ def perform(db, lab, a):
                     "reply",
                     "asked",
                     "question",
+                    "messages",
                 ):
                     d.pop(k, None)
                 d.update(run={}, help="", attempts=0)
@@ -328,7 +344,9 @@ def perform(db, lab, a):
                     )
                 )
                 d["help"] = v
-                d["reply"] = a.content[:500]
+                if a.content.strip():
+                    append_message(d, "Faculty", a.content)
+                    d["reply"] = a.content.strip()
                 d.setdefault("asked", time.time())
             elif op == "confirm":
                 require(

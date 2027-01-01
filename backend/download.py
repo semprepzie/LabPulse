@@ -89,7 +89,7 @@ def editor_extension():
             """<?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
 <Metadata>
-<Identity Language="en-US" Id="labpulse" Version="1.0.0" Publisher="LabPulse"/>
+<Identity Language="en-US" Id="labpulse" Version="1.1.0" Publisher="LabPulse"/>
 <DisplayName>LabPulse Student</DisplayName>
 <Description xml:space="preserve">Share results of student-initiated runs.</Description>
 <Properties><Property Id="Microsoft.VisualStudio.Code.Engine" Value="^1.85.0"/></Properties>
@@ -101,4 +101,12 @@ def editor_extension():
         )
         for name in ("package.json", "extension.js"):
             archive.write(Path("editor") / name, "extension/" + name)
+    return output.getvalue()
+
+
+def browser_extension():
+    output = BytesIO()
+    with ZipFile(output, "w", ZIP_DEFLATED) as archive:
+        for name in ("manifest.json", "open.js", "panel.html", "panel.js"):
+            archive.write(Path("browser") / name, name)
     return output.getvalue()

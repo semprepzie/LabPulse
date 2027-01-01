@@ -23,7 +23,7 @@ func confirm(s string) bool {
 	answer, _ := windows.MessageBox(0, windows.StringToUTF16Ptr(s), windows.StringToUTF16Ptr("LabPulse Student"), windows.MB_YESNO|windows.MB_DEFBUTTON2|windows.MB_ICONQUESTION|windows.MB_SETFOREGROUND)
 	return answer == 6 // Win32 IDYES
 }
-func work(parent context.Context, root string, t job) result {
+func work(parent context.Context, root string, t job, approved func() bool) result {
 	r := result{ID: t.ID, Detail: "Unsupported request"}
 	if time.Now().Unix() >= int64(t.Expires) {
 		r.Detail = "Expired"
@@ -69,7 +69,7 @@ func work(parent context.Context, root string, t job) result {
 			}
 			action = "uninstall"
 		}
-		if !confirm("Faculty requests a Windows software change.\n\n" + action + " " + id + " from WinGet?\n\nThe installer can change this PC and request administrator approval. Decline if unexpected.") {
+		if !t.Payload.Automatic && !confirm("Faculty requests a Windows software change.\n\n"+action+" "+id+" from WinGet?\n\nThe installer can change this PC and request administrator approval. Decline if unexpected.") {
 			r.Detail = "Declined on laptop"
 			return r
 		}
@@ -86,14 +86,26 @@ func work(parent context.Context, root string, t job) result {
 			lookup.SysProcAttr = probeAttrs
 			var exit *exec.ExitError
 			if err := lookup.Run(); !errors.As(err, &exit) || uint32(exit.ExitCode()) != 0x8a150014 {
-				r.Detail = "Already installed or WinGet unable to verify absence"
+				r.Detail = "Already installed or WinGet unable to verify absence. Check local WinGet setup and rescan."
 				return r
 			}
 		}
-		cmd := exec.CommandContext(ctx, winget(), action, "--id", id, "--exact", "--source", "winget", "--interactive")
-		cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NEW_CONSOLE}
+		args, policyErr := installArgs(t.Kind, t.Payload.Package, t.Payload.Automatic, approved())
+		if policyErr != nil {
+			r.Detail = policyErr.Error()
+			return r
+		}
+		cmd := exec.CommandContext(ctx, winget(), args...)
+		if t.Payload.Automatic {
+			cmd.SysProcAttr = probeAttrs
+		} else {
+			cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NEW_CONSOLE}
+		}
 		if cmd.Run() != nil {
 			r.Detail = "WinGet did not complete. Review the local installer."
+			if t.Payload.Automatic {
+				r.Detail = "Automatic setup failed. Check WinGet agreements and administrator permissions, then retry interactively."
+			}
 			return r
 		}
 		verify := exec.CommandContext(ctx, winget(), "list", "--id", id, "--exact", "--source", "winget", "--disable-interactivity")

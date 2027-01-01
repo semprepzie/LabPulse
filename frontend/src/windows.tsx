@@ -33,8 +33,10 @@ export function requestApp(
   name: string,
   seats: Seat[],
   action: string,
+  automatic = false,
 ) {
   const ids = seats
+    .filter((s) => !automatic || s.autoSetup)
     .filter((s) => matches(s, name, action, ctx.lab.windowsApps[name]))
     .map((s) => s.id);
   const id = ctx.lab.windowsApps[name];
@@ -47,7 +49,9 @@ export function requestApp(
         id +
         " on " +
         ids.join(", ") +
-        "? Each laptop must approve the request. The Windows installer may require administrator approval.",
+        (automatic
+          ? " using approved WinGet defaults? Windows can still require administrator permission."
+          : "? Each laptop must approve the request. The Windows installer may require administrator approval."),
     )
   )
     return ctx.act(
@@ -60,22 +64,24 @@ export function requestApp(
         value: name,
         ids,
         confirmed: true,
+        automatic,
       },
     );
 }
 
 export function WindowsApps({ ctx, chosen }: { ctx: Context; chosen: Seat[] }) {
   const [name, setName] = useState("VS Code");
+  const [automatic, auto] = useState(false);
   const pcs = chosen.filter((s) => s.caps.Client === "Windows");
   const available = pcs.filter((s) => s.online && !s.busy && !s.disabled);
   return (
     <section>
       <h2>Windows applications</h2>
       <p>
-        Select computers above. The Windows app asks for local approval before
-        WinGet runs. Updates appear for exact package matches reported by
-        WinGet. Uninstall is available only for applications installed through
-        LabPulse.
+        Use automatic setup after a supervisor enables it on the selected
+        laptops in Lab setup. WinGet uses the installer defaults. If an app
+        requires interaction, retry with automatic setup off. Removal always
+        requires local confirmation for a LabPulse installation.
       </p>
       <div className="row">
         <select
@@ -95,6 +101,20 @@ export function WindowsApps({ ctx, chosen }: { ctx: Context; chosen: Seat[] }) {
           Check for updates
         </button>
       </div>
+      <label className="setup-mode">
+        <input
+          type="checkbox"
+          checked={automatic}
+          onChange={(e) => auto(e.target.checked)}
+        />
+        Automatic setup · {available.filter((s) => s.autoSetup).length} approved
+      </label>
+      {automatic && (
+        <p>
+          Only approved PCs are included in automatic install and update
+          requests. Other PCs are skipped.
+        </p>
+      )}
       {!pcs.length && (
         <p>Select a laptop running LabPulse Student for Windows.</p>
       )}
@@ -106,6 +126,8 @@ export function WindowsApps({ ctx, chosen }: { ctx: Context; chosen: Seat[] }) {
             {s.caps["update." + name] && " → " + s.caps["update." + name]}
           </span>
           <small>
+            {s.online &&
+              (s.autoSetup ? "Automatic enabled · " : "Local confirmation · ")}
             {!s.online
               ? "Offline"
               : s.busy ||
@@ -120,14 +142,17 @@ export function WindowsApps({ ctx, chosen }: { ctx: Context; chosen: Seat[] }) {
       ))}
       <div className="row">
         {["Install", "Update", "Uninstall"].map((action) => {
-          const count = pcs.filter((s) =>
-            matches(s, name, action, ctx.lab.windowsApps[name]),
-          ).length;
+          const unattended = automatic && action !== "Uninstall";
+          const count = pcs
+            .filter((s) => !unattended || s.autoSetup)
+            .filter((s) =>
+              matches(s, name, action, ctx.lab.windowsApps[name]),
+            ).length;
           return (
             <button
               key={action}
               disabled={!count}
-              onClick={() => requestApp(ctx, name, pcs, action)}
+              onClick={() => requestApp(ctx, name, pcs, action, unattended)}
             >
               {action} on {count} eligible
             </button>

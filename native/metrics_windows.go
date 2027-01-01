@@ -60,7 +60,19 @@ func (m *meter) sample(root string) row {
 
 // Only aggregate approved development applications when locally opted in.
 func labApps() []row {
-	apps := map[string]string{"code.exe": "VS Code", "sublime_text.exe": "Sublime Text", "postman.exe": "Postman", "githubdesktop.exe": "GitHub Desktop", "idea64.exe": "IntelliJ IDEA", "pycharm64.exe": "PyCharm", "devenv.exe": "Visual Studio", "java.exe": "Java", "python.exe": "Python", "node.exe": "Node.js", "notepad++.exe": "Notepad++", "eclipse.exe": "Eclipse", "studio64.exe": "Android Studio", "gcc.exe": "GCC", "dotnet.exe": ".NET"}
+	apps := map[string]string{
+		"cursor.exe":          "Cursor",
+		"vscodium.exe":        "VSCodium",
+		"nvim.exe":            "Neovim",
+		"vim.exe":             "Vim",
+		"obsidian.exe":        "Obsidian",
+		"slack.exe":           "Slack",
+		"ms-teams.exe":        "Teams",
+		"discord.exe":         "Discord",
+		"wt.exe":              "Windows Terminal",
+		"gh.exe":              "GitHub CLI",
+		"windowsterminal.exe": "Windows Terminal", "teams.exe": "Teams", "gvim.exe": "Vim",
+		"code.exe": "VS Code", "sublime_text.exe": "Sublime Text", "postman.exe": "Postman", "githubdesktop.exe": "GitHub Desktop", "idea64.exe": "IntelliJ IDEA", "pycharm64.exe": "PyCharm", "devenv.exe": "Visual Studio", "java.exe": "Java", "python.exe": "Python", "node.exe": "Node.js", "notepad++.exe": "Notepad++", "eclipse.exe": "Eclipse", "studio64.exe": "Android Studio", "gcc.exe": "GCC", "dotnet.exe": ".NET"}
 	type usage struct {
 		count int
 		bytes uintptr

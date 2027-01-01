@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "LabPulse Classroom Window",
+  "description": "Share classroom site labels from one selected window while the sharing panel remains open.",
+  "version": "1.0.0",
+  "action": { "default_title": "Share this lab window" },
+  "background": { "service_worker": "open.js" },
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "https://developer.mozilla.org/*",
+    "https://docs.python.org/*",
+    "https://learn.microsoft.com/*",
+    "https://nodejs.org/*",
+    "https://docs.oracle.com/*",
+    "https://go.dev/*",
+    "https://doc.rust-lang.org/*",
+    "https://www.w3schools.com/*",
+    "https://code.visualstudio.com/*",
+    "https://stackoverflow.com/*"
+  ]
+}

@@ -3,7 +3,7 @@
   "displayName": "LabPulse Student",
   "description": "Run a saved Python or JavaScript file locally and share its status with LabPulse Student.",
   "publisher": "LabPulse",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -16,6 +16,7 @@
     }
   },
   "activationEvents": [
+    "onStartupFinished",
     "onCommand:labpulse.run"
   ],
   "main": "./extension.js",

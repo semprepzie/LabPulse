@@ -40,7 +40,9 @@ function StudentDownload() {
               <li>
                 Minimize to stay connected, or close to disconnect. Choose
                 optional sharing and Windows sign-in under Permissions. Software
-                changes require your approval.
+                changes require your approval. In Lab setup, you may preapprove
+                catalog installs and updates for up to two hours. Use Messages
+                to ask for help.
               </li>
             </ol>
             <p>
@@ -54,16 +56,31 @@ function StudentDownload() {
               </a>
               <p>
                 In VS Code 1.85 or later, choose Extensions → Install from VSIX.
-                Enable VS Code under Permissions in LabPulse Student. Open a
-                saved Python or JavaScript file in a trusted local folder and
-                use the command palette → LabPulse: Run active file. Requires
-                Python or Node on PATH. Runs stop after 30 seconds and do not
-                accept keyboard input.
+                Enable VS Code under Permissions in LabPulse Student. File names
+                and diagnostic categories for open source tabs in trusted
+                folders update automatically. Open a saved Python or JavaScript
+                file in a trusted local folder and use the command palette →
+                LabPulse: Run active file. Requires Python or Node on PATH. Runs
+                stop after 30 seconds and do not accept keyboard input.
               </p>
               <p>
-                Only the filename and run status are sent on confirmation. After
-                a failure you can preview and edit the code and error in Share a
-                run before sending.
+                The run command shares filename, status and error category.
+                After a failure you can preview and edit the code and error in
+                Share a run before sending.
+              </p>
+            </details>
+            <details>
+              <summary>Optional lab browser window</summary>
+              <a href="/LabPulse-Browser.zip" download>
+                Download for Chrome or Edge
+              </a>
+              <p>
+                On a lab browser that allows unpacked extensions, extract the
+                ZIP and use Extensions → Load unpacked. Enable browser sharing
+                under Lab setup. Click the extension on a classroom window,
+                paste the local key and review the labels before sharing. Close
+                the panel to stop. Other sites are labeled Other tab. Keep your
+                key private.
               </p>
             </details>
           </>

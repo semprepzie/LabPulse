@@ -22,7 +22,7 @@ import {
 import { LineChart, ResponsiveContainer, Line, Tooltip } from "recharts";
 import { api, Brand, Lab, Row, Seat, time, Badge } from "./shared";
 import { workspaces, tools, dash, slug } from "./nav";
-import { DeviceLive, RunReview, Inventory } from "./device";
+import { hasErrors, DeviceLive, RunReview, Inventory } from "./device";
 import { Pages } from "./pages";
 
 export type Context = {
@@ -313,10 +313,13 @@ function App() {
           <span className="clock">{time(lab.now)}</span>
           <button
             className="plain"
-            title="Notifications"
-            onClick={() => go("Activity History")}
+            title={tickets.length ? "Open student requests" : "Notifications"}
+            onClick={() =>
+              go(tickets.length ? "Student Assistance" : "Activity History")
+            }
           >
             <Bell />
+            {tickets.length > 0 && <span>{tickets.length}</span>}
           </button>
           <button className="plain" onClick={() => go("Settings")}>
             <strong className="avatar">FC</strong>
@@ -459,7 +462,13 @@ function App() {
                           )}
                           <div>
                             <Badge value={s.status} />
-                            {s.run.error && <em title={s.run.error}>Error</em>}
+                            {hasErrors(s) && (
+                              <em
+                                title={s.run.error || "Review coding reports"}
+                              >
+                                Review
+                              </em>
+                            )}
                             {s.help && s.help !== "Resolved" && <Hand />}
                           </div>
                           <small>
@@ -585,8 +594,7 @@ function App() {
                         <div>
                           Coding errors
                           <small>
-                            {seats.filter((s) => s.run.error).length} student
-                            reports
+                            {seats.filter(hasErrors).length} student reports
                           </small>
                         </div>
                         <ChevronRight />

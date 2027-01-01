@@ -42,6 +42,17 @@ TITLES.update({"javascript": "JavaScript · Node.js", "cpp": "C++ Programming"})
 NEEDS.update({"javascript": ["Node.js", "npm"], "cpp": ["C++ compiler"]})
 
 WINDOWS_APPS = {
+    "Cursor": "Anysphere.Cursor",
+    "VSCodium": "VSCodium.VSCodium",
+    "Neovim": "Neovim.Neovim",
+    "Vim": "Vim.Vim",
+    "Obsidian": "Obsidian.Obsidian",
+    "Slack": "SlackTechnologies.Slack",
+    "Teams": "Microsoft.Teams",
+    "Discord": "Discord.Discord",
+    "Windows Terminal": "Microsoft.WindowsTerminal",
+    "GitHub CLI": "GitHub.cli",
+
     "Python": "Python.Python.3.12",
     "VS Code": "Microsoft.VisualStudioCode",
     "Git": "Git.Git",
